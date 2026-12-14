@@ -225,7 +225,7 @@ function applyMem(){
   mLP.frequency.value=9500-mSt.m*7600;mHP.frequency.value=40+mSt.m*340;
 }
 
-function synthBuf(){
+function synthBuf(msg){
   const sr=ctx.sampleRate,len=sr*BUF,b=ctx.createBuffer(2,len,sr);
   const c1=[174.61,220,261.63,329.63,392],c2=[146.83,220,261.63,349.23,440];
   for(let ch=0;ch<2;ch++){
@@ -236,16 +236,21 @@ function synthBuf(){
       o[i]=v;
     }
   }
-  loadBuf(b,'Синт-петля (4,0 с) • без отмены');
+  loadBuf(b,msg||'Синт-петля (4,0 с) • без отмены');
 }
 
 async function loadDef(){
-  init();if(ld)return;ld=1;$('st').textContent='Загрузка default.mp3...';
-  try{
-    const r=await fetch('default.mp3');if(!r.ok)throw 0;
-    const d=await ctx.decodeAudioData(await r.arrayBuffer());
-    ld=0;loadBuf(d,'default.mp3 (4,0 с) • без отмены');
-  }catch{ld=0;synthBuf();}
+  init();if(ld)return;ld=1;$('st').textContent='Загрузка сэмпла...';
+  for(const fn of ['default.mp3','default.wav']){
+    try{
+      const r=await fetch('./'+fn+'?v='+Date.now(),{cache:'no-store'});
+      if(!r.ok)continue;
+      const d=await ctx.decodeAudioData(await r.arrayBuffer());
+      ld=0;loadBuf(d,fn+' (4,0 с) • без отмены');
+      return;
+    }catch{}
+  }
+  ld=0;synthBuf('Синт-петля (файл не найден/не декод.)');
 }
 
 function loadBuf(raw,lbl){
