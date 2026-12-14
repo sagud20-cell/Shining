@@ -57,13 +57,18 @@ h1{margin:0;font-size:16px;letter-spacing:4px;font-weight:400}
 .tval{font-size:11px;margin-top:2px}
 .fx,.mem{border:1px solid var(--line);padding:9px 10px;display:flex;flex-direction:column;gap:7px}
 .mem{background:var(--panel);gap:8px}
+.mem.fold{gap:0}
+.mem.fold .mhead{border-bottom:0;padding-bottom:0}
+.mem.fold .mgrid{display:none}
 .frow{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:8px;font-size:10px}
 .frow label{color:var(--dim);text-transform:uppercase}
 .frow span{text-align:right}
 input[type=range]{-webkit-appearance:none;width:100%;height:2px;background:var(--hi);outline:0}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:14px;background:var(--fg);border:1px solid var(--bg);cursor:pointer}
 .mhead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;gap:6px}
-.mtitle{font-size:10px;letter-spacing:2px;text-transform:uppercase}
+.mtitle{font-size:10px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;gap:6px;flex:1;padding:2px 0}
+.mtitle .arr{font-size:8px;color:var(--dim);display:inline-block;transition:transform .15s}
+.mem.fold .mtitle .arr{transform:rotate(-90deg)}
 .mtog{border:1px solid var(--hi);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:9px;padding:3px 8px;cursor:pointer}
 .mtog.on{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:700}
 .mgrid{display:flex;flex-direction:column;gap:6px}
@@ -128,8 +133,8 @@ input[type=file]{display:none}
     <div class="frow"><label>Дилей</label><input type="range" id="dS" min="0" max="100" value="44"><span id="dV">44%</span></div>
     <div class="frow"><label>Фильтр петли</label><input type="range" id="fS" min="0" max="100" value="75"><span id="fV">75%</span></div>
   </div>
-  <div class="mem">
-    <div class="mhead"><span class="mtitle">LOST // BITCRASHER</span><button class="mtog" id="cT">BYPASS</button></div>
+  <div class="mem fold" id="cBox">
+    <div class="mhead"><span class="mtitle" data-fold="cBox"><span class="arr">▼</span>LOST // BITCRASHER</span><button class="mtog" id="cT">BYPASS</button></div>
     <div class="mgrid off" id="cG">
       <div class="frow"><label>Crush Mix</label><input type="range" id="cmS" min="0" max="100" value="100"><span id="cmV">100%</span></div>
       <div class="frow"><label>Bit Depth</label><input type="range" id="cbS" min="10" max="160" value="80"><span id="cbV">8.0b</span></div>
@@ -149,8 +154,8 @@ input[type=file]{display:none}
       </div>
     </div>
   </div>
-  <div class="mem">
-    <div class="mhead"><span class="mtitle">MEMENTO // TAPE</span><button class="mtog" id="mT">BYPASS</button></div>
+  <div class="mem fold" id="mBox">
+    <div class="mhead"><span class="mtitle" data-fold="mBox"><span class="arr">▼</span>MEMENTO // TAPE</span><button class="mtog" id="mT">BYPASS</button></div>
     <div class="mgrid off" id="mG">
       <div class="frow"><label>Wow &amp; Flutter</label><input type="range" id="wS" min="0" max="100" value="35"><span id="wV">35%</span></div>
       <div class="frow"><label>Tape Saturate</label><input type="range" id="sS" min="0" max="100" value="0"><span id="sV">0%</span></div>
@@ -598,7 +603,18 @@ $('rS').oninput=e=>{$('rV').textContent=e.target.value+'%';if(revW)revW.gain.val
 $('dS').oninput=e=>{$('dV').textContent=e.target.value+'%';if(dlyW)dlyW.gain.value=e.target.value*.01};
 $('fS').oninput=e=>{$('fV').textContent=e.target.value+'%';setFlt(+e.target.value)};
 
-$('cT').onclick=()=>{init();cOn=!cOn;$('cT').textContent=cOn?'ACTIVE':'BYPASS';$('cT').classList.toggle('on',cOn);$('cG').classList.toggle('off',!cOn);applyCrush()};
+document.querySelectorAll('[data-fold]').forEach(t=>t.onclick=()=>{
+  $(t.dataset.fold).classList.toggle('fold');
+});
+
+$('cT').onclick=()=>{
+  init();cOn=!cOn;
+  $('cT').textContent=cOn?'ACTIVE':'BYPASS';
+  $('cT').classList.toggle('on',cOn);
+  $('cG').classList.toggle('off',!cOn);
+  if(cOn)$('cBox').classList.remove('fold');
+  applyCrush();
+};
 $('cmS').oninput=e=>{const m=+e.target.value;cSt.mix=m*.01;$('cmV').textContent=m+'%'};
 $('cbS').oninput=e=>{const b=(+e.target.value)/10;cSt.bits=b;$('cbV').textContent=b.toFixed(1)+'b'};
 $('crS').oninput=e=>{const r=+e.target.value;cSt.rate=r;$('crV').textContent=r+'×'};
@@ -613,7 +629,14 @@ document.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{
   applyCrush();
 });
 
-$('mT').onclick=()=>{init();mOn=!mOn;$('mT').textContent=mOn?'ACTIVE':'BYPASS';$('mT').classList.toggle('on',mOn);$('mG').classList.toggle('off',!mOn);applyMem()};
+$('mT').onclick=()=>{
+  init();mOn=!mOn;
+  $('mT').textContent=mOn?'ACTIVE':'BYPASS';
+  $('mT').classList.toggle('on',mOn);
+  $('mG').classList.toggle('off',!mOn);
+  if(mOn)$('mBox').classList.remove('fold');
+  applyMem();
+};
 $('wS').oninput=e=>{$('wV').textContent=e.target.value+'%';mSt.w=e.target.value*.01;applyMem()};
 $('sS').oninput=e=>{$('sV').textContent=e.target.value+'%';mSt.s=e.target.value*.01;applyMem()};
 $('nS').oninput=e=>{$('nV').textContent=e.target.value+'%';mSt.n=e.target.value*.01;applyMem()};
