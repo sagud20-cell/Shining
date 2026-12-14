@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#050505">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<title>SHINING — 4.0s Evolving Granular Sampler</title>
+<style>
+:root{--bg:#050505;--panel:#0a0a0a;--fg:#f0f0f0;--dim:#666;--line:#2a2a2a;--hi:#888}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.2 "Courier New",Courier,monospace;display:flex;justify-content:center;min-height:100vh}
+.app{width:100%;max-width:440px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
+h1{margin:0;font-size:16px;letter-spacing:4px;font-weight:400}
+.st{font-size:10px;color:var(--dim);margin-top:3px}
+.tc{display:flex;gap:8px}
+.wb,.pb{height:38px;border:1px solid var(--hi);background:0;color:var(--fg);font-family:"Courier New",Courier,monospace;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.wb{padding:0 10px;font-size:10px;letter-spacing:1px}
+.pb{width:38px;border-color:var(--fg);font-size:14px}
+.wb.rec,.pb.on{background:var(--fg);color:var(--bg);font-weight:700}
+.stage{display:grid;grid-template-columns:156px 1fr;gap:10px;align-items:center}
+.kcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.enc{width:112px;height:112px;border:1px solid var(--hi);border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+.enc::before{content:"";position:absolute;inset:7px;border:1px dashed var(--dim);border-radius:50%}
+.dial{width:86px;height:86px;border:1px solid var(--fg);border-radius:50%;position:relative}
+.mark{position:absolute;top:5px;left:50%;width:2px;height:14px;background:var(--fg);transform:translateX(-50%)}
+.hint{font-size:8px;color:var(--dim);text-transform:uppercase;text-align:center}
+.minis{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.mbox{border:1px solid var(--line);padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;touch-action:none;cursor:ns-resize}
+.mknob{width:20px;height:20px;border:1px solid var(--fg);border-radius:50%;position:relative}
+.mknob::after{content:"";position:absolute;top:2px;left:50%;width:1.5px;height:5px;background:var(--fg);transform:translateX(-50%)}
+.mmeta{text-align:center;font-size:8px}
+.mmeta span{display:block;color:var(--dim);font-size:6.5px;text-transform:uppercase}
+.scope{border:1px solid var(--line);background:var(--panel);padding:8px;display:flex;flex-direction:column;gap:6px}
+.shead{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);text-transform:uppercase}
+canvas{width:100%;height:118px;display:block}
+.pbar{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--dim)}
+.pbar span.lit{color:var(--fg);font-weight:700}
+.ptrack{flex:1;height:8px;border:1px solid var(--line);position:relative}
+.pdot{position:absolute;top:1px;width:4px;height:4px;background:var(--fg);opacity:0}
+.tel{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line)}
+.tcell{padding:6px 4px;text-align:center;border-right:1px solid var(--line)}
+.tcell:last-child{border:0}
+.tlbl{font-size:8px;color:var(--dim);text-transform:uppercase}
+.tval{font-size:11px;margin-top:2px}
+.fx,.mem{border:1px solid var(--line);padding:9px 10px;display:flex;flex-direction:column;gap:7px}
+.mem{background:var(--panel);gap:8px}
+.frow{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:8px;font-size:10px}
+.frow label{color:var(--dim);text-transform:uppercase}
+.frow span{text-align:right}
+input[type=range]{-webkit-appearance:none;width:100%;height:2px;background:var(--hi);outline:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:14px;background:var(--fg);border:1px solid var(--bg);cursor:pointer}
+.mhead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px}
+.mtitle{font-size:10px;letter-spacing:2px}
+.mtog{border:1px solid var(--hi);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:9px;padding:3px 8px;cursor:pointer}
+.mtog.on{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:700}
+.mgrid{display:flex;flex-direction:column;gap:6px}
+.mgrid.off{opacity:.35;pointer-events:none}
+.acts{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px}
+.btn{border:1px solid var(--hi);background:0;color:var(--fg);font-family:"Courier New",Courier,monospace;font-size:10px;padding:9px 6px;text-transform:uppercase;letter-spacing:1px;cursor:pointer;text-align:center}
+.btn:active,.btn.rec{background:var(--fg);color:var(--bg)}
+.btn.pri{border-color:var(--fg)}
+.togs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sgrp{border:1px solid var(--line);padding:6px}
+.sttl{font-family:"Courier New",Courier,monospace;font-size:8px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;text-align:center}
+.sbtns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.sbtn{border:1px solid var(--line);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:9px;padding:6px 4px;text-transform:uppercase;cursor:pointer}
+.sbtn.on{border-color:var(--fg);background:var(--fg);color:var(--bg)}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div><h1>SHINING</h1><div class="st" id="st">default.mp3 (4,0 с) • без отмены</div></div>
+    <div class="tc"><button class="wb" id="wav">[WAV]</button><button class="pb" id="play">▶</button></div>
+  </div>
+  <div class="stage">
+    <div class="kcol">
+      <div class="enc" id="enc"><div class="dial" id="dial"><div class="mark"></div></div></div>
+      <div class="hint">Поворот = новый луп</div>
+      <div class="minis">
+        <div class="mbox" id="spdB"><div class="mknob" id="spdK"></div><div class="mmeta"><span>Скорость</span><strong id="spdV">1.00×</strong></div></div>
+        <div class="mbox" id="sizB"><div class="mknob" id="sizK"></div><div class="mmeta"><span>Длина</span><strong id="sizV">1.00×</strong></div></div>
+        <div class="mbox" id="gapB"><div class="mknob" id="gapK"></div><div class="mmeta"><span>Интервал</span><strong id="gapV">1.00×</strong></div></div>
+      </div>
+    </div>
+    <div class="scope">
+      <div class="shead"><span>Буфер петли</span><span>4.0 с</span></div>
+      <canvas id="cv"></canvas>
+      <div class="pbar"><span id="pL">Л</span><div class="ptrack" id="ptrk"><div class="pdot" id="d0"></div><div class="pdot" id="d1"></div><div class="pdot" id="d2"></div><div class="pdot" id="d3"></div><div class="pdot" id="d4"></div><div class="pdot" id="d5"></div></div><span id="pR">П</span></div>
+    </div>
+  </div>
+  <div class="tel">
+    <div class="tcell"><div class="tlbl">Высота тона</div><div class="tval" id="tP">1.00 ×</div></div>
+    <div class="tcell"><div class="tlbl">Срез фильтра</div><div class="tval" id="tF">2,3 тыс. Гц</div></div>
+    <div class="tcell"><div class="tlbl">Панорама</div><div class="tval" id="tA">Центр</div></div>
+  </div>
+  <div class="fx">
+    <div class="frow"><label>Реверберация</label><input type="range" id="rS" min="0" max="100" value="55"><span id="rV">55%</span></div>
+    <div class="frow"><label>Дилей</label><input type="range" id="dS" min="0" max="100" value="44"><span id="dV">44%</span></div>
+    <div class="frow"><label>Фильтр петли</label><input type="range" id="fS" min="0" max="100" value="75"><span id="fV">75%</span></div>
+  </div>
+  <div class="mem">
+    <div class="mhead"><span class="mtitle">MEMENTO // TAPE</span><button class="mtog" id="mT">BYPASS</button></div>
+    <div class="mgrid off" id="mG">
+      <div class="frow"><label>Wow &amp; Flutter</label><input type="range" id="wS" min="0" max="100" value="35"><span id="wV">35%</span></div>
+      <div class="frow"><label>Tape Saturate</label><input type="range" id="sS" min="0" max="100" value="0"><span id="sV">0%</span></div>
+      <div class="frow"><label>Noise / Crinkle</label><input type="range" id="nS" min="0" max="100" value="25"><span id="nV">25%</span></div>
+      <div class="frow"><label>Model Filter</label><input type="range" id="mS" min="0" max="100" value="55"><span id="mV">55%</span></div>
+    </div>
+  </div>
+  <div class="acts">
+    <button class="btn" id="mic">Микрофон</button>
+    <label class="btn" for="fin">Файл</label><input type="file" id="fin" accept="audio/*">
+    <button class="btn pri" id="rnd">Случайно</button>
+  </div>
+  <div class="togs">
+    <div class="sgrp"><div class="sttl">Режим петли</div><div class="sbtns"><button class="sbtn on" id="mTex">Текстура</button><button class="sbtn" id="mRhy">Ритм</button></div></div>
+    <div class="sgrp"><div class="sttl">Строй высоты</div><div class="sbtns"><button class="sbtn on" id="pRt">Тоника</button><button class="sbtn" id="pRn">Случайный</button></div></div>
+  </div>
+</div>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+(()=>{
+const BUF=4,N=6,$=id=>document.getElementById(id);
+let ctx,mst,lpf,revW,dlyW,sBuf,rBuf,wCache,on=0,rec=0,ld=0,mode='TEX',pmode='ROOT',spd=1,siz=1,gap=1,tid,raf;
+let wDest,wRec,wChk=[],wOn=0,mOn=0,mWet,mDry,mWow,mFlt,mSat,mTrim,mNse,mLP,mHP,mSt={w:.35,s:0,n:.25,m:.55};
+
+const ls=Array.from({length:N},(_,i)=>({
+  start:(i*.61)%3.2,dur:2,rate:i%4?1:.5,pan:(i/(N-1))*1.7-.85,rev:i%2===1,
+  drift:.15+i*.04,ov:.45,det:(i-2.5)*4.5,next:0,aS:0,aD:0,cS:0,cD:1.5
+}));
+
+const cv=$('cv'),c2=cv.getContext('2d'),dots=[0,1,2,3,4,5].map(i=>$('d'+i));
+
+function satCurve(a){
+  const n=1024,c=new Float32Array(n),k=1+a*14,nm=Math.tanh(k);
+  for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=a<=.001?x:Math.tanh(k*x)/nm;}
+  return c;
+}
+
+function noiseBuf(c){
+  const len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);
+  let b0=0,b1=0,b2=0;
+  for(let i=0;i<len;i++){
+    const w=Math.random()*2-1;
+    b0=.997*b0+w*.029;b1=.985*b1+w*.032;b2=.95*b2+w*.048;
+    d[i]=(b0+b1+b2+w*.02)*.35+(Math.random()<.0007?(Math.random()*2-1)*.55:0);
+  }
+  return b;
+}
+
+function toWav(ab){
+  const ch=ab.numberOfChannels,sr=ab.sampleRate,len=ab.length,bytes=len*ch*2,buf=new ArrayBuffer(44+bytes),v=new DataView(buf);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  ws(0,'RIFF');v.setUint32(4,36+bytes,1);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,1);v.setUint16(20,1,1);
+  v.setUint16(22,ch,1);v.setUint32(24,sr,1);v.setUint32(28,sr*ch*2,1);v.setUint16(32,ch*2,1);v.setUint16(34,16,1);
+  ws(36,'data');v.setUint32(40,bytes,1);
+  const cs=Array.from({length:ch},(_,i)=>ab.getChannelData(i));
+  let o=44;
+  for(let i=0;i<len;i++)for(let c=0;c<ch;c++){
+    const s=Math.max(-1,Math.min(1,cs[c][i]));
+    v.setInt16(o,s<0?s*0x8000:s*0x7FFF,1);o+=2;
+  }
+  return new Blob([buf],{type:'audio/wav'});
+}
+
+function init(){
+  if(!ctx){
+    ctx=new(window.AudioContext||window.webkitAudioContext)();
+    lpf=ctx.createBiquadFilter();lpf.type='lowpass';lpf.frequency.value=4800;lpf.Q.value=1.2;
+    const dry=ctx.createGain();dry.gain.value=.78;
+    const dL=ctx.createDelay(2.5),dR=ctx.createDelay(2.5),fbL=ctx.createGain(),fbR=ctx.createGain(),dT=ctx.createBiquadFilter(),mrg=ctx.createChannelMerger(2);
+    dL.delayTime.value=.53;dR.delayTime.value=.79;fbL.gain.value=fbR.gain.value=.46;dT.frequency.value=2200;
+    dlyW=ctx.createGain();dlyW.gain.value=.44;
+    lpf.connect(dL);lpf.connect(dR);dL.connect(fbR);fbR.connect(dR);dR.connect(fbL);fbL.connect(dL);
+    dL.connect(mrg,0,0);dR.connect(mrg,0,1);mrg.connect(dT);dT.connect(dlyW);
+
+    const rSnd=ctx.createGain(),rHp=ctx.createBiquadFilter(),rMrg=ctx.createChannelMerger(2);
+    rSnd.gain.value=.24;rHp.type='highpass';rHp.frequency.value=110;
+    revW=ctx.createGain();revW.gain.value=.55;
+    [.037,.053,.071,.089,.107,.127].forEach((t,i)=>{
+      const c=ctx.createDelay(.25),fb=ctx.createGain(),dp=ctx.createBiquadFilter();
+      c.delayTime.value=t;fb.gain.value=.74+i*.006;dp.frequency.value=2100;
+      rSnd.connect(c);c.connect(dp);dp.connect(fb);fb.connect(c);dp.connect(rMrg,0,i%2);
+    });
+    lpf.connect(rSnd);rMrg.connect(rHp);rHp.connect(revW);
+
+    const pre=ctx.createGain();
+    lpf.connect(dry);dry.connect(pre);dlyW.connect(pre);revW.connect(pre);
+
+    mDry=ctx.createGain();mWet=ctx.createGain();mWet.gain.value=0;
+    const td=ctx.createDelay(.1),wO=ctx.createOscillator(),fO=ctx.createOscillator();
+    td.delayTime.value=.015;wO.frequency.value=.65;fO.type='triangle';fO.frequency.value=6.2;
+    mWow=ctx.createGain();mFlt=ctx.createGain();
+    wO.connect(mWow);mWow.connect(td.delayTime);wO.start();
+    fO.connect(mFlt);mFlt.connect(td.delayTime);fO.start();
+
+    mSat=ctx.createWaveShaper();mSat.oversample='2x';mTrim=ctx.createGain();
+    const ns=ctx.createBufferSource();ns.buffer=noiseBuf(ctx);ns.loop=1;
+    mNse=ctx.createGain();ns.connect(mNse);ns.start();
+    mHP=ctx.createBiquadFilter();mHP.type='highpass';mLP=ctx.createBiquadFilter();mLP.Q.value=1.2;
+
+    pre.connect(mDry);pre.connect(td);td.connect(mSat);mNse.connect(mSat);mSat.connect(mTrim);mTrim.connect(mHP);mHP.connect(mLP);mLP.connect(mWet);
+
+    const lim=ctx.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=12;lim.ratio.value=12;lim.attack.value=.005;lim.release.value=.12;
+    mst=ctx.createGain();mst.gain.value=.85;wDest=ctx.createMediaStreamDestination();
+    mDry.connect(lim);mWet.connect(lim);lim.connect(mst);mst.connect(ctx.destination);mst.connect(wDest);
+    setFlt(75);applyMem();
+  }
+  if(ctx.state==='suspended')ctx.resume();
+}
+
+function applyMem(){
+  if(!ctx)return;
+  mDry.gain.setTargetAtTime(mOn?0:1,ctx.currentTime,.02);
+  mWet.gain.setTargetAtTime(mOn?1:0,ctx.currentTime,.02);
+  mWow.gain.value=mSt.w*.0065;mFlt.gain.value=mSt.w*.0016;
+  mSat.curve=satCurve(mSt.s);mTrim.gain.value=1-mSt.s*.55;mNse.gain.value=mSt.n*.07;
+  mLP.frequency.value=9500-mSt.m*7600;mHP.frequency.value=40+mSt.m*340;
+}
+
+function synthBuf(){
+  const sr=ctx.sampleRate,len=sr*BUF,b=ctx.createBuffer(2,len,sr);
+  const c1=[174.61,220,261.63,329.63,392],c2=[146.83,220,261.63,349.23,440];
+  for(let ch=0;ch<2;ch++){
+    const o=b.getChannelData(ch);
+    for(let i=0;i<len;i++){
+      const t=i/sr,lt=t%2,ns=t<2?c1:c2;let v=0;
+      ns.forEach((f,x)=>v+=Math.sin(6.2832*(f+(ch?.5:-.5))*t)*Math.min(1,lt*12)*Math.exp(-lt*(1.1+x*.25))*.14);
+      o[i]=v;
+    }
+  }
+  loadBuf(b,'Синт-петля (4,0 с) • без отмены');
+}
+
+async function loadDef(){
+  init();if(ld)return;ld=1;$('st').textContent='Загрузка default.mp3...';
+  try{
+    const r=await fetch('default.mp3');if(!r.ok)throw 0;
+    const d=await ctx.decodeAudioData(await r.arrayBuffer());
+    ld=0;loadBuf(d,'default.mp3 (4,0 с) • без отмены');
+  }catch{ld=0;synthBuf();}
+}
+
+function loadBuf(raw,lbl){
+  const sr=ctx.sampleRate,len=sr*BUF,cc=Math.min(2,raw.numberOfChannels);
+  sBuf=ctx.createBuffer(cc,len,sr);rBuf=ctx.createBuffer(cc,len,sr);
+  for(let c=0;c<cc;c++){
+    const s=raw.getChannelData(c),d=sBuf.getChannelData(c),r=rBuf.getChannelData(c),cp=Math.min(s.length,len);
+    for(let i=0;i<cp;i++)d[i]=s[i];
+    for(let i=0;i<len;i++)r[i]=d[len-1-i];
+  }
+  $('st').textContent=lbl;cacheWave();mutate(1);if(!on)togPlay();
+}
+
+function cacheWave(){
+  const w=cv.width=cv.offsetWidth*(devicePixelRatio||1),h=cv.height=cv.offsetHeight*(devicePixelRatio||1);
+  wCache=document.createElement('canvas');wCache.width=w;wCache.height=h;
+  const g=wCache.getContext('2d'),d=sBuf.getChannelData(0),st=Math.max(1,Math.floor(d.length/w));
+  g.strokeStyle='#383838';g.beginPath();
+  for(let x=0;x<w;x++){
+    let mn=1,mx=-1,b=x*st;
+    for(let j=0;j<st;j+=8){const s=d[b+j]||0;if(s<mn)mn=s;if(s>mx)mx=s;}
+    g.moveTo(x,(1+mn)*.5*h);g.lineTo(x,(1+mx)*.5*h);
+  }
+  g.stroke();
+}
+
+function mutate(all){
+  const pool=pmode==='ROOT'?[.5,.5,.75,1,1,1.5]:[.42,.5,.67,.75,.89,1,1.19,1.5];
+  ls.forEach((l,i)=>{
+    if(!all&&Math.random()>.65)return;
+    l.rate=pool[Math.floor(Math.random()*pool.length)];
+    l.rev=Math.random()>.58;l.pan=Math.random()*1.8-.9;l.det=(Math.random()-.5)*14;
+    if(mode==='TEX'){
+      l.dur=1.6+Math.random()*2;l.start=Math.random()*Math.max(.1,BUF-l.dur);
+      l.drift=(Math.random()>.3?1:-1)*(.12+Math.random()*.25);l.ov=.38+Math.random()*.25;
+    }else{
+      const g=[.125,.25,.375,.5,.75];
+      l.dur=g[Math.floor(Math.random()*g.length)];
+      l.start=Math.floor(Math.random()*12)*.28;
+      l.drift=Math.random()>.5?.25:0;l.ov=[1,1.5,2][Math.floor(Math.random()*3)];
+    }
+    if(!i){$('tP').textContent=(l.rate*spd).toFixed(2)+' ×';$('tA').textContent=l.pan<-.2?'Левый':l.pan>.2?'Правый':'Центр';}
+  });
+}
+
+function trig(l){
+  if(!ctx||!sBuf||!on)return;
+  const now=ctx.currentTime,er=Math.max(.15,l.rate*spd),sd=Math.max(.06,Math.min(BUF,l.dur*siz));
+  l.start+=l.drift;
+  const ms=Math.max(.05,BUF-sd);
+  if(l.start>ms){l.start=ms;l.drift=-Math.abs(l.drift);}else if(l.start<0){l.start=0;l.drift=Math.abs(l.drift);}
+  const pd=Math.max(.05,sd/er),src=ctx.createBufferSource(),flt=ctx.createBiquadFilter(),env=ctx.createGain(),pan=ctx.createStereoPanner();
+  src.buffer=l.rev?rBuf:sBuf;src.playbackRate.value=er;src.detune.value=l.det;
+  flt.frequency.value=1800+Math.random()*4200;pan.pan.value=l.pan;
+  const att=mode==='TEX'?pd*.38:Math.min(.015,pd*.25),rel=mode==='TEX'?pd*.42:Math.min(.03,pd*.35),sus=Math.max(.005,pd-att-rel);
+  const pk=.22*Math.min(1.25,Math.max(.7,Math.sqrt(gap/Math.sqrt(siz))));
+  env.gain.setValueAtTime(.0001,now);env.gain.linearRampToValueAtTime(pk,now+att);
+  env.gain.setValueAtTime(pk,now+att+sus);env.gain.exponentialRampToValueAtTime(.0001,now+att+sus+rel);
+  src.connect(flt);flt.connect(env);env.connect(pan);pan.connect(lpf);
+  const ss=Math.max(0,Math.min(l.start,BUF-.06));
+  src.start(now,ss,sd+.03);
+  l.cS=ss;l.cD=sd;l.aS=now;l.aD=pd;
+}
+
+const stepDur=l=>Math.max(.05,(mode==='TEX'?l.aD*l.ov:((l.dur*siz)/Math.max(.25,spd))*l.ov)*gap);
+
+function startLoop(){
+  clearInterval(tid);
+  const now=ctx.currentTime;
+  ls.forEach((l,i)=>l.next=now+i*.42*gap);
+  tid=setInterval(()=>{
+    if(!on||!sBuf)return;
+    const t=ctx.currentTime;
+    ls.forEach(l=>{if(t>=l.next){trig(l);l.next=t+stepDur(l);}});
+  },30);
+  draw();
+}
+
+function draw(){
+  if(!on)return;
+  raf=requestAnimationFrame(draw);
+  const w=cv.width,h=cv.height,now=ctx.currentTime,tw=$('ptrk').offsetWidth-6;
+  c2.clearRect(0,0,w,h);if(wCache)c2.drawImage(wCache,0,0);
+  let lL=0,lR=0;
+  ls.forEach((l,i)=>{
+    const p=(now-l.aS)/(l.aD||1);
+    if(p>=0&&p<=1){
+      const x0=(l.cS/BUF)*w,gw=Math.min(w-x0,(l.cD/BUF)*w);
+      c2.fillStyle='rgba(240,240,240,.08)';c2.fillRect(x0,0,gw,h);
+      const cur=l.rev?x0+gw*(1-p):x0+gw*p;
+      c2.strokeStyle='rgba(240,240,240,.85)';c2.beginPath();c2.moveTo(cur,0);c2.lineTo(cur,h);c2.stroke();
+      dots[i].style.opacity=1;dots[i].style.transform=`translate3d(${(l.pan+1)*.5*tw}px,0,0)`;
+      if(l.pan<-.15)lL=1;if(l.pan>.15)lR=1;
+    }else dots[i].style.opacity=0;
+  });
+  $('pL').classList.toggle('lit',lL);$('pR').classList.toggle('lit',lR);
+}
+
+function togPlay(){
+  init();if(!sBuf){loadDef();return;}
+  on=!on;$('play').textContent=on?'■':'▶';$('play').classList.toggle('on',on);
+  if(on)startLoop();else{clearInterval(tid);cancelAnimationFrame(raf);dots.forEach(d=>d.style.opacity=0);}
+}
+
+$('wav').onclick=()=>{
+  init();
+  if(!wOn){
+    if(!on)togPlay();
+    wChk=[];wRec=new MediaRecorder(wDest.stream);
+    wRec.ondataavailable=e=>{if(e.data.size)wChk.push(e.data);};
+    wRec.onstop=async()=>{
+      $('wav').textContent='...';
+      try{
+        const dec=await ctx.decodeAudioData(await new Blob(wChk,{type:wRec.mimeType||'audio/webm'}).arrayBuffer());
+        const u=URL.createObjectURL(toWav(dec)),a=document.createElement('a');
+        a.href=u;a.download=`shining-${Date.now().toString().slice(-5)}.wav`;a.click();
+        setTimeout(()=>URL.revokeObjectURL(u),5000);
+      }catch{alert('Ошибка записи WAV');}
+      $('wav').textContent='[WAV]';
+    };
+    wRec.start();wOn=1;$('wav').classList.add('rec');$('wav').textContent='● REC';
+  }else{
+    wOn=0;$('wav').classList.remove('rec');if(wRec&&wRec.state==='recording')wRec.stop();
+  }
+};
+
+let dEnc=0,lAng=0,rot=0,acc=0;
+const ang=(x,y)=>{const r=$('enc').getBoundingClientRect();return Math.atan2(y-r.top-r.height/2,x-r.left-r.width/2)*57.2958};
+const sEnc=(x,y)=>{init();if(!sBuf)loadDef();dEnc=1;lAng=ang(x,y)};
+const mEnc=(x,y)=>{if(!dEnc)return;const a=ang(x,y);let d=a-lAng;if(d>180)d-=360;if(d<-180)d+=360;rot+=d;acc+=Math.abs(d);lAng=a;$('dial').style.transform=`rotate(${rot}deg)`;if(acc>=26){acc=0;mutate(0);}};
+$('enc').onmousedown=e=>sEnc(e.clientX,e.clientY);
+$('enc').ontouchstart=e=>{e.preventDefault();sEnc(e.touches[0].clientX,e.touches[0].clientY)};
+
+function bindMini(box,knob,valEl,getV,setV){
+  let dg=0,sy=0,sv=1;
+  box.onmousedown=e=>{dg=1;sy=e.clientY;sv=getV()};
+  box.ontouchstart=e=>{e.preventDefault();dg=1;sy=e.touches[0].clientY;sv=getV()};
+  box.ondblclick=()=>setV(1);
+  return{mv:y=>{if(dg)setV(sv+(sy-y)*.01)},up:()=>dg=0,k:knob,v:valEl};
+}
+const m1=bindMini($('spdB'),$('spdK'),$('spdV'),()=>spd,v=>{
+  spd=Math.max(.25,Math.min(2,v));m1.v.textContent=spd.toFixed(2)+'×';$('tP').textContent=(ls[0].rate*spd).toFixed(2)+' ×';
+  m1.k.style.transform=`rotate(${((spd-.25)/1.75)*270-135}deg)`;
+});
+const m2=bindMini($('sizB'),$('sizK'),$('sizV'),()=>siz,v=>{
+  siz=Math.max(.1,Math.min(2,v));m2.v.textContent=siz.toFixed(2)+'×';
+  const n=siz<=1?(siz-.1)/.9*.5:.5+(siz-1)*.5;m2.k.style.transform=`rotate(${n*270-135}deg)`;
+});
+const m3=bindMini($('gapB'),$('gapK'),$('gapV'),()=>gap,v=>{
+  const p=gap;gap=Math.max(.25,Math.min(3,v));m3.v.textContent=gap.toFixed(2)+'×';
+  const n=gap<=1?(gap-.25)/.75*.5:.5+(gap-1)/2*.5;m3.k.style.transform=`rotate(${n*270-135}deg)`;
+  if(ctx&&on&&gap<p){const now=ctx.currentTime;ls.forEach(l=>{const mw=now+stepDur(l);if(l.next>mw)l.next=mw;});}
+});
+
+window.onmousemove=e=>{mEnc(e.clientX,e.clientY);m1.mv(e.clientY);m2.mv(e.clientY);m3.mv(e.clientY)};
+window.ontouchmove=e=>{const t=e.touches[0];if(t){mEnc(t.clientX,t.clientY);m1.mv(t.clientY);m2.mv(t.clientY);m3.mv(t.clientY)}};
+window.onmouseup=window.ontouchend=()=>{dEnc=0;m1.up();m2.up();m3.up()};
+
+function setFlt(v){
+  const hz=Math.round(180*Math.pow(80,v/100));
+  if(lpf)lpf.frequency.value=hz;
+  $('tF').textContent=hz>=1000?(hz/1000).toFixed(1).replace('.',',')+' тыс. Гц':hz+' Гц';
+}
+$('rS').oninput=e=>{$('rV').textContent=e.target.value+'%';if(revW)revW.gain.value=e.target.value*.0085};
+$('dS').oninput=e=>{$('dV').textContent=e.target.value+'%';if(dlyW)dlyW.gain.value=e.target.value*.01};
+$('fS').oninput=e=>{$('fV').textContent=e.target.value+'%';setFlt(+e.target.value)};
+
+$('mT').onclick=()=>{init();mOn=!mOn;$('mT').textContent=mOn?'ACTIVE':'BYPASS';$('mT').classList.toggle('on',mOn);$('mG').classList.toggle('off',!mOn);applyMem()};
+$('wS').oninput=e=>{$('wV').textContent=e.target.value+'%';mSt.w=e.target.value*.01;applyMem()};
+$('sS').oninput=e=>{$('sV').textContent=e.target.value+'%';mSt.s=e.target.value*.01;applyMem()};
+$('nS').oninput=e=>{$('nV').textContent=e.target.value+'%';mSt.n=e.target.value*.01;applyMem()};
+$('mS').oninput=e=>{$('mV').textContent=e.target.value+'%';mSt.m=e.target.value*.01;applyMem()};
+
+$('mic').onclick=async()=>{
+  init();if(rec)return;
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:1}),mr=new MediaRecorder(s),ck=[];
+    rec=1;$('mic').classList.add('rec');$('mic').textContent='Запись...';$('st').textContent='Запись микрофона (4,0 с)...';
+    mr.ondataavailable=e=>{if(e.data.size)ck.push(e.data)};
+    mr.onstop=async()=>{s.getTracks().forEach(t=>t.stop());const d=await ctx.decodeAudioData(await new Blob(ck).arrayBuffer());rec=0;$('mic').classList.remove('rec');$('mic').textContent='Микрофон';loadBuf(d,'Микрофон (4,0 с) • без отмены')};
+    mr.start();setTimeout(()=>{if(mr.state==='recording')mr.stop()},4050);
+  }catch{alert('Нет доступа к микрофону');rec=0;$('mic').classList.remove('rec');$('mic').textContent='Микрофон'}
+};
+$('fin').onchange=async e=>{const f=e.target.files[0];if(!f)return;init();loadBuf(await ctx.decodeAudioData(await f.arrayBuffer()),f.name.slice(0,18)+' (4,0 с)')};
+$('rnd').onclick=()=>{init();if(!sBuf)loadDef();else mutate(1)};
+$('play').onclick=togPlay;
+$('mTex').onclick=()=>{mode='TEX';$('mTex').classList.add('on');$('mRhy').classList.remove('on');mutate(1)};
+$('mRhy').onclick=()=>{mode='RHY';$('mRhy').classList.add('on');$('mTex').classList.remove('on');mutate(1)};
+$('pRt').onclick=()=>{pmode='ROOT';$('pRt').classList.add('on');$('pRn').classList.remove('on');mutate(1)};
+$('pRn').onclick=()=>{pmode='RAND';$('pRn').classList.add('on');$('pRt').classList.remove('on');mutate(1)};
+})();
+</script>
+</body>
+</html>
