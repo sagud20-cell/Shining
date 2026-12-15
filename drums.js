@@ -5,18 +5,18 @@
 
   let ctx, outNode, dGain, fxIn, fxDrive, fxDriveTrim, fxCrush, fxLP, fxHP, fxRoomWet;
   let buf = Array(SLOTS).fill(null);
-  let curSlot = 0, bpm = 120, isPlaying = false, step = 0, timer = null, isRec = false;
+  let curSlot = 0, bpm = 120, swing = 0, isPlaying = false, step = 0, timer = null, isRec = false;
   let pattern = [], grainRules = Array.from({ length: SLOTS }, () => ({ active: false, slices: [] }));
   let vol = 0.85;
 
   let fxOn = false;
   let fxState = { drive: 0.25, filter: 0.5, room: 0.2, crush: 0, spread: 0.45 };
 
-  let habitOn = false;
-  let habitMode = 'STEP';
-  let habitState = { mix: 0.45, feed: 0.42, speed: 0.5, stab: 0.25, trim: 0.2, filter: 0.5, drop: 0 };
-  let habitTapIn, habitLP, habitHP, habitWet, habitWow, habitFlutter, habitNoiseGain, habitComp;
-  let habitCapBuf = null, habitCapWrite = 0, habitCapProc = null, habitEchoTimer = null;
+  let zeroOn = false;
+  let zeroMode = 'STEP';
+  let zeroState = { mix: 0.45, feed: 0.42, speed: 0.5, stab: 0.25, trim: 0.2, filter: 0.5, drop: 0 };
+  let zeroTapIn, zeroLP, zeroHP, zeroWet, zeroWow, zeroFlutter, zeroNoiseGain, zeroComp;
+  let zeroCapBuf = null, zeroCapWrite = 0, zeroCapProc = null, zeroEchoTimer = null;
 
   const STEP_RATIOS = [
     { r: -1.0, lbl: '-1× REV' },
@@ -105,60 +105,60 @@
     fxRoomWet.gain.setTargetAtTime(rm * 0.65, now, 0.015);
   }
 
-  function getHabitSpeedInfo() {
-    if (habitMode === 'STEP') {
-      const idx = Math.min(STEP_RATIOS.length - 1, Math.floor(habitState.speed * STEP_RATIOS.length));
+  function getZeroSpeedInfo() {
+    if (zeroMode === 'STEP') {
+      const idx = Math.min(STEP_RATIOS.length - 1, Math.floor(zeroState.speed * STEP_RATIOS.length));
       return STEP_RATIOS[idx];
     } else {
-      const r = 0.4 + habitState.speed * 1.6;
+      const r = 0.4 + zeroState.speed * 1.6;
       return { r, lbl: r.toFixed(2) + '×' };
     }
   }
 
-  function applyHabitFx() {
-    if (!ctx || !habitWet) return;
+  function applyZeroFx() {
+    if (!ctx || !zeroWet) return;
     const now = ctx.currentTime;
-    habitWet.gain.setTargetAtTime(habitOn ? habitState.mix * 0.95 : 0, now, 0.02);
+    zeroWet.gain.setTargetAtTime(zeroOn ? zeroState.mix * 0.95 : 0, now, 0.02);
 
-    const st = habitOn ? habitState.stab : 0;
-    habitWow.gain.setTargetAtTime(st * 0.0075, now, 0.02);
-    habitFlutter.gain.setTargetAtTime(st * 0.0022, now, 0.02);
-    habitNoiseGain.gain.setTargetAtTime(st * 0.055, now, 0.02);
+    const st = zeroOn ? zeroState.stab : 0;
+    zeroWow.gain.setTargetAtTime(st * 0.0075, now, 0.02);
+    zeroFlutter.gain.setTargetAtTime(st * 0.0022, now, 0.02);
+    zeroNoiseGain.gain.setTargetAtTime(st * 0.055, now, 0.02);
 
-    const flt = habitState.filter;
+    const flt = zeroState.filter;
     if (flt < 0.47) {
       const hz = 180 * Math.pow(55, flt / 0.47);
-      habitLP.frequency.setTargetAtTime(hz, now, 0.02);
-      habitHP.frequency.setTargetAtTime(28, now, 0.02);
+      zeroLP.frequency.setTargetAtTime(hz, now, 0.02);
+      zeroHP.frequency.setTargetAtTime(28, now, 0.02);
     } else if (flt > 0.53) {
       const hz = 45 * Math.pow(75, (flt - 0.53) / 0.47);
-      habitHP.frequency.setTargetAtTime(hz, now, 0.02);
-      habitLP.frequency.setTargetAtTime(16000, now, 0.02);
+      zeroHP.frequency.setTargetAtTime(hz, now, 0.02);
+      zeroLP.frequency.setTargetAtTime(16000, now, 0.02);
     } else {
-      habitLP.frequency.setTargetAtTime(16000, now, 0.02);
-      habitHP.frequency.setTargetAtTime(28, now, 0.02);
+      zeroLP.frequency.setTargetAtTime(16000, now, 0.02);
+      zeroHP.frequency.setTargetAtTime(28, now, 0.02);
     }
   }
 
-  function fireHabitEcho() {
-    if (!ctx || !habitOn || !habitCapBuf) return;
-    if (habitState.drop > 0.01 && Math.random() < habitState.drop * 0.85) return;
+  function fireZeroEcho() {
+    if (!ctx || !zeroOn || !zeroCapBuf) return;
+    if (zeroState.drop > 0.01 && Math.random() < zeroState.drop * 0.85) return;
 
     const now = ctx.currentTime;
     const sr = ctx.sampleRate;
-    const capLen = habitCapBuf.length;
-    const spInfo = getHabitSpeedInfo();
+    const capLen = zeroCapBuf.length;
+    const spInfo = getZeroSpeedInfo();
     const isRev = spInfo.r < 0;
     const rate = Math.abs(spInfo.r);
 
-    const sliceSec = Math.max(0.022, 0.55 * Math.pow(1 - habitState.trim, 2.3));
+    const sliceSec = Math.max(0.022, 0.55 * Math.pow(1 - zeroState.trim, 2.3));
     const sliceSamples = Math.min(capLen - 16, Math.floor(sliceSec * sr));
 
     const tempBuf = ctx.createBuffer(1, sliceSamples, sr);
     const dst = tempBuf.getChannelData(0);
-    const src = habitCapBuf.getChannelData(0);
+    const src = zeroCapBuf.getChannelData(0);
 
-    const startRead = (habitCapWrite - sliceSamples + capLen) % capLen;
+    const startRead = (zeroCapWrite - sliceSamples + capLen) % capLen;
     let peak = 0;
     for (let i = 0; i < sliceSamples; i++) {
       const idx = isRev
@@ -177,7 +177,7 @@
 
     grainSrc.buffer = tempBuf;
     grainSrc.playbackRate.value = rate;
-    grainSrc.detune.value = (Math.random() - 0.5) * habitState.stab * 65;
+    grainSrc.detune.value = (Math.random() - 0.5) * zeroState.stab * 65;
     pan.pan.value = (Math.random() * 2 - 1) * 0.65;
 
     const playDur = sliceSec / rate;
@@ -191,24 +191,24 @@
 
     grainSrc.connect(env);
     env.connect(pan);
-    pan.connect(habitTapIn);
+    pan.connect(zeroTapIn);
     grainSrc.start(now);
 
-    if (habitState.feed > 0.02) {
-      const fbAmt = Math.min(0.88, habitState.feed * 0.92);
+    if (zeroState.feed > 0.02) {
+      const fbAmt = Math.min(0.88, zeroState.feed * 0.92);
       for (let i = 0; i < sliceSamples; i++) {
-        const wIdx = (habitCapWrite + i) % capLen;
+        const wIdx = (zeroCapWrite + i) % capLen;
         src[wIdx] = Math.tanh(src[wIdx] + dst[i] * fbAmt);
       }
     }
   }
 
-  function startHabitEngine() {
-    if (habitEchoTimer) clearInterval(habitEchoTimer);
-    habitEchoTimer = setInterval(() => {
-      if (!habitOn || !ctx) return;
-      fireHabitEcho();
-    }, Math.max(28, Math.round(240 * Math.pow(1 - habitState.trim, 1.6) + 28)));
+  function startZeroEngine() {
+    if (zeroEchoTimer) clearInterval(zeroEchoTimer);
+    zeroEchoTimer = setInterval(() => {
+      if (!zeroOn || !ctx) return;
+      fireZeroEcho();
+    }, Math.max(28, Math.round(240 * Math.pow(1 - zeroState.trim, 1.6) + 28)));
   }
 
   window.initDrumsAudio = (audioCtx, limiterNode) => {
@@ -253,23 +253,23 @@
     roomMerge.connect(roomFilter);
     roomFilter.connect(fxRoomWet);
 
-    habitCapBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    habitCapProc = ctx.createScriptProcessor(1024, 1, 1);
-    habitCapProc.onaudioprocess = e => {
+    zeroCapBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    zeroCapProc = ctx.createScriptProcessor(1024, 1, 1);
+    zeroCapProc.onaudioprocess = e => {
       const inp = e.inputBuffer.getChannelData(0);
-      const cap = habitCapBuf.getChannelData(0);
+      const cap = zeroCapBuf.getChannelData(0);
       const len = cap.length;
       for (let i = 0; i < inp.length; i++) {
-        cap[habitCapWrite] = cap[habitCapWrite] * 0.35 + inp[i];
-        habitCapWrite = (habitCapWrite + 1) % len;
+        cap[zeroCapWrite] = cap[zeroCapWrite] * 0.35 + inp[i];
+        zeroCapWrite = (zeroCapWrite + 1) % len;
       }
     };
     const silentSink = ctx.createGain();
     silentSink.gain.value = 0;
-    habitCapProc.connect(silentSink);
+    zeroCapProc.connect(silentSink);
     silentSink.connect(ctx.destination);
 
-    habitTapIn = ctx.createGain();
+    zeroTapIn = ctx.createGain();
     const hDelay = ctx.createDelay(0.1);
     hDelay.delayTime.value = 0.018;
     const wowOsc = ctx.createOscillator();
@@ -277,42 +277,42 @@
     wowOsc.frequency.value = 0.75;
     fltOsc.type = 'triangle';
     fltOsc.frequency.value = 6.8;
-    habitWow = ctx.createGain();
-    habitFlutter = ctx.createGain();
-    wowOsc.connect(habitWow);
-    habitWow.connect(hDelay.delayTime);
-    fltOsc.connect(habitFlutter);
-    habitFlutter.connect(hDelay.delayTime);
+    zeroWow = ctx.createGain();
+    zeroFlutter = ctx.createGain();
+    wowOsc.connect(zeroWow);
+    zeroWow.connect(hDelay.delayTime);
+    fltOsc.connect(zeroFlutter);
+    zeroFlutter.connect(hDelay.delayTime);
     wowOsc.start();
     fltOsc.start();
 
     const noiseSrc = ctx.createBufferSource();
     noiseSrc.buffer = makeTapeNoise(ctx);
     noiseSrc.loop = true;
-    habitNoiseGain = ctx.createGain();
-    habitNoiseGain.gain.value = 0;
-    noiseSrc.connect(habitNoiseGain);
+    zeroNoiseGain = ctx.createGain();
+    zeroNoiseGain.gain.value = 0;
+    noiseSrc.connect(zeroNoiseGain);
     noiseSrc.start();
 
-    habitHP = ctx.createBiquadFilter();
-    habitHP.type = 'highpass';
-    habitLP = ctx.createBiquadFilter();
-    habitLP.type = 'lowpass';
-    habitLP.Q.value = 1.5;
+    zeroHP = ctx.createBiquadFilter();
+    zeroHP.type = 'highpass';
+    zeroLP = ctx.createBiquadFilter();
+    zeroLP.type = 'lowpass';
+    zeroLP.Q.value = 1.5;
 
-    habitComp = ctx.createDynamicsCompressor();
-    habitComp.threshold.value = -10;
-    habitComp.ratio.value = 8;
+    zeroComp = ctx.createDynamicsCompressor();
+    zeroComp.threshold.value = -10;
+    zeroComp.ratio.value = 8;
 
-    habitWet = ctx.createGain();
-    habitWet.gain.value = 0;
+    zeroWet = ctx.createGain();
+    zeroWet.gain.value = 0;
 
-    habitTapIn.connect(hDelay);
-    habitNoiseGain.connect(hDelay);
-    hDelay.connect(habitHP);
-    habitHP.connect(habitLP);
-    habitLP.connect(habitComp);
-    habitComp.connect(habitWet);
+    zeroTapIn.connect(hDelay);
+    zeroNoiseGain.connect(hDelay);
+    hDelay.connect(zeroHP);
+    zeroHP.connect(zeroLP);
+    zeroLP.connect(zeroComp);
+    zeroComp.connect(zeroWet);
 
     dGain = ctx.createGain();
     dGain.gain.value = vol;
@@ -325,14 +325,14 @@
 
     fxLP.connect(dGain);
     fxLP.connect(roomSend);
-    fxLP.connect(habitCapProc);
+    fxLP.connect(zeroCapProc);
     fxRoomWet.connect(dGain);
-    habitWet.connect(dGain);
+    zeroWet.connect(dGain);
     dGain.connect(outNode);
 
     applyDrumsFx();
-    applyHabitFx();
-    startHabitEngine();
+    applyZeroFx();
+    startZeroEngine();
     generateDefaultBank();
     mutatePattern();
   };
@@ -479,8 +479,14 @@
         if (ev) triggerSlot(ev.slot, ev.vel, ev.panJitter || 0);
         const led = document.getElementById('dStep');
         if (led) led.textContent = `STEP ${String(step + 1).padStart(2, '0')}/16`;
+
+        // Расчет интервала с учетом Swing (четные шаги длиннее, нечетные — короче)
+        const baseStepMs = (60 / bpm / 4) * 1000;
+        const swingOffset = baseStepMs * 0.62 * (swing / 100);
+        const stepMs = (step % 2 === 0) ? (baseStepMs + swingOffset) : (baseStepMs - swingOffset);
+
         step = (step + 1) % 16;
-        timer = setTimeout(tick, (60 / bpm / 4) * 1000);
+        timer = setTimeout(tick, Math.max(20, stepMs));
       };
       tick();
     } else {
@@ -520,16 +526,23 @@
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center">
+      <div style="display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:center">
         <div class="kcol" style="border:1px solid var(--line);padding:6px">
           <div class="enc" id="dEnc2" style="width:66px;height:66px"><div class="dial" id="dDial2" style="width:48px;height:48px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Ритм-паттерн</div>
         </div>
 
-        <div class="kcol" style="border:1px solid var(--line);padding:6px">
-          <div style="border:1px solid var(--hi);padding:1px 8px;font-size:11px;margin-bottom:3px" id="dBpmDisp">${bpm}</div>
-          <div class="enc" id="dEnc4" style="width:54px;height:54px"><div class="dial" id="dDial4" style="width:38px;height:38px"><div class="mark"></div></div></div>
-          <div class="hint" style="margin-top:3px">BPM</div>
+        <div style="border:1px solid var(--line);padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px">
+          <div class="kcol">
+            <div style="border:1px solid var(--hi);padding:1px 5px;font-size:10px;margin-bottom:3px" id="dBpmDisp">${bpm}</div>
+            <div class="enc" id="dEnc4" style="width:46px;height:46px"><div class="dial" id="dDial4" style="width:32px;height:32px"><div class="mark"></div></div></div>
+            <div class="hint" style="margin-top:3px">BPM</div>
+          </div>
+          <div class="kcol">
+            <div style="border:1px solid var(--hi);padding:1px 5px;font-size:10px;margin-bottom:3px" id="dSwgDisp">0%</div>
+            <div class="enc" id="dEnc5" style="width:46px;height:46px"><div class="dial" id="dDial5" style="width:32px;height:32px"><div class="mark"></div></div></div>
+            <div class="hint" style="margin-top:3px">SWING</div>
+          </div>
         </div>
 
         <div class="kcol" style="border:1px solid var(--line);padding:6px">
@@ -552,24 +565,24 @@
         </div>
       </div>
 
-      <div class="mem" id="dHabBox">
-        <div class="mhead" id="dHabHead" style="cursor:pointer;border-bottom:0;padding-bottom:0">
-          <span class="mtitle">▸ HABIT // ECHO</span>
-          <button class="mtog" id="dHabTog">BYPASS</button>
+      <div class="mem" id="dZeroBox">
+        <div class="mhead" id="dZeroHead" style="cursor:pointer;border-bottom:0;padding-bottom:0">
+          <span class="mtitle">▸ ZERO // ECHO</span>
+          <button class="mtog" id="dZeroTog">BYPASS</button>
         </div>
-        <div class="mgrid off" id="dHabGrid" style="display:none;border-top:1px solid var(--line);padding-top:7px;margin-top:4px">
-          <div class="frow"><label>Echo Mix</label><input type="range" id="hMixS" min="0" max="100" value="45"><span id="hMixV">45%</span></div>
-          <div class="frow"><label>Feedback</label><input type="range" id="hFedS" min="0" max="100" value="42"><span id="hFedV">42%</span></div>
+        <div class="mgrid off" id="dZeroGrid" style="display:none;border-top:1px solid var(--line);padding-top:7px;margin-top:4px">
+          <div class="frow"><label>Echo Mix</label><input type="range" id="zMixS" min="0" max="100" value="45"><span id="zMixV">45%</span></div>
+          <div class="frow"><label>Feedback</label><input type="range" id="zFedS" min="0" max="100" value="42"><span id="zFedV">42%</span></div>
           <div style="display:grid;grid-template-columns:72px 46px 1fr 48px;align-items:center;gap:5px;font-size:10px">
             <label style="color:var(--dim);text-transform:uppercase">Speed</label>
-            <button class="sbtn on" id="hSpdMode" style="padding:2px 0;font-size:8px">STEP</button>
-            <input type="range" id="hSpdS" min="0" max="100" value="50">
-            <span id="hSpdV" style="text-align:right;font-size:8.5px">1.0×</span>
+            <button class="sbtn on" id="zSpdMode" style="padding:2px 0;font-size:8px">STEP</button>
+            <input type="range" id="zSpdS" min="0" max="100" value="50">
+            <span id="zSpdV" style="text-align:right;font-size:8.5px">1.0×</span>
           </div>
-          <div class="frow"><label>Stability</label><input type="range" id="hStbS" min="0" max="100" value="25"><span id="hStbV">25%</span></div>
-          <div class="frow"><label>Trimmer</label><input type="range" id="hTrmS" min="0" max="100" value="20"><span id="hTrmV">20%</span></div>
-          <div class="frow"><label>Filter LP/HP</label><input type="range" id="hFltS" min="0" max="100" value="50"><span id="hFltV">THRU</span></div>
-          <div class="frow"><label>Dropper</label><input type="range" id="hDrpS" min="0" max="100" value="0"><span id="hDrpV">0%</span></div>
+          <div class="frow"><label>Stability</label><input type="range" id="zStbS" min="0" max="100" value="25"><span id="zStbV">25%</span></div>
+          <div class="frow"><label>Trimmer</label><input type="range" id="zTrmS" min="0" max="100" value="20"><span id="zTrmV">20%</span></div>
+          <div class="frow"><label>Filter LP/HP</label><input type="range" id="zFltS" min="0" max="100" value="50"><span id="zFltV">THRU</span></div>
+          <div class="frow"><label>Dropper</label><input type="range" id="zDrpS" min="0" max="100" value="0"><span id="zDrpV">0%</span></div>
         </div>
       </div>
 
@@ -636,56 +649,56 @@
       fxState.spread = e.target.value * 0.01;
     };
 
-    bindPanel('dHabHead', 'dHabGrid', 'dHabTog', 'HABIT // ECHO', () => {
-      habitOn = !habitOn;
-      applyHabitFx();
-      if (habitOn) startHabitEngine();
-      return habitOn;
+    bindPanel('dZeroHead', 'dZeroGrid', 'dZeroTog', 'ZERO // ECHO', () => {
+      zeroOn = !zeroOn;
+      applyZeroFx();
+      if (zeroOn) startZeroEngine();
+      return zeroOn;
     });
 
     const updSpeedLabel = () => {
-      document.getElementById('hSpdV').textContent = getHabitSpeedInfo().lbl;
+      document.getElementById('zSpdV').textContent = getZeroSpeedInfo().lbl;
     };
 
-    document.getElementById('hMixS').oninput = e => {
-      document.getElementById('hMixV').textContent = e.target.value + '%';
-      habitState.mix = e.target.value * 0.01;
-      applyHabitFx();
+    document.getElementById('zMixS').oninput = e => {
+      document.getElementById('zMixV').textContent = e.target.value + '%';
+      zeroState.mix = e.target.value * 0.01;
+      applyZeroFx();
     };
-    document.getElementById('hFedS').oninput = e => {
-      document.getElementById('hFedV').textContent = e.target.value + '%';
-      habitState.feed = e.target.value * 0.01;
+    document.getElementById('zFedS').oninput = e => {
+      document.getElementById('zFedV').textContent = e.target.value + '%';
+      zeroState.feed = e.target.value * 0.01;
     };
-    document.getElementById('hSpdMode').onclick = () => {
-      habitMode = habitMode === 'STEP' ? 'SMOOTH' : 'STEP';
-      const b = document.getElementById('hSpdMode');
-      b.textContent = habitMode;
-      b.classList.toggle('on', habitMode === 'STEP');
+    document.getElementById('zSpdMode').onclick = () => {
+      zeroMode = zeroMode === 'STEP' ? 'SMOOTH' : 'STEP';
+      const b = document.getElementById('zSpdMode');
+      b.textContent = zeroMode;
+      b.classList.toggle('on', zeroMode === 'STEP');
       updSpeedLabel();
     };
-    document.getElementById('hSpdS').oninput = e => {
-      habitState.speed = e.target.value * 0.01;
+    document.getElementById('zSpdS').oninput = e => {
+      zeroState.speed = e.target.value * 0.01;
       updSpeedLabel();
     };
-    document.getElementById('hStbS').oninput = e => {
-      document.getElementById('hStbV').textContent = e.target.value + '%';
-      habitState.stab = e.target.value * 0.01;
-      applyHabitFx();
+    document.getElementById('zStbS').oninput = e => {
+      document.getElementById('zStbV').textContent = e.target.value + '%';
+      zeroState.stab = e.target.value * 0.01;
+      applyZeroFx();
     };
-    document.getElementById('hTrmS').oninput = e => {
-      document.getElementById('hTrmV').textContent = e.target.value + '%';
-      habitState.trim = e.target.value * 0.01;
-      if (habitOn) startHabitEngine();
+    document.getElementById('zTrmS').oninput = e => {
+      document.getElementById('zTrmV').textContent = e.target.value + '%';
+      zeroState.trim = e.target.value * 0.01;
+      if (zeroOn) startZeroEngine();
     };
-    document.getElementById('hFltS').oninput = e => {
+    document.getElementById('zFltS').oninput = e => {
       const v = +e.target.value;
-      document.getElementById('hFltV').textContent = v < 47 ? `LP ${Math.round((47 - v) / 47 * 100)}%` : (v > 53 ? `HP ${Math.round((v - 53) / 47 * 100)}%` : 'THRU');
-      habitState.filter = v * 0.01;
-      applyHabitFx();
+      document.getElementById('zFltV').textContent = v < 47 ? `LP ${Math.round((47 - v) / 47 * 100)}%` : (v > 53 ? `HP ${Math.round((v - 53) / 47 * 100)}%` : 'THRU');
+      zeroState.filter = v * 0.01;
+      applyZeroFx();
     };
-    document.getElementById('hDrpS').oninput = e => {
-      document.getElementById('hDrpV').textContent = e.target.value + '%';
-      habitState.drop = e.target.value * 0.01;
+    document.getElementById('zDrpS').oninput = e => {
+      document.getElementById('zDrpV').textContent = e.target.value + '%';
+      zeroState.drop = e.target.value * 0.01;
     };
 
     const updSlotUI = () => {
@@ -710,7 +723,7 @@
         if (d < -180) d += 360;
         rot += d; acc += d; lastA = a;
         dial.style.transform = `rotate(${rot}deg)`;
-        if (Math.abs(acc) >= 28) {
+        if (Math.abs(acc) >= 24) {
           onStep(acc > 0 ? 1 : -1);
           acc = 0;
         }
@@ -741,6 +754,17 @@
     bindWheel('dEnc4', 'dDial4', dir => {
       window.setDrumsBpm(bpm + dir * 2);
     });
+
+    // Энкодер 5: Swing (0% - 100%, двойной клик сбрасывает в 0%)
+    bindWheel('dEnc5', 'dDial5', dir => {
+      swing = Math.max(0, Math.min(100, swing + dir * 4));
+      document.getElementById('dSwgDisp').textContent = swing + '%';
+    });
+    document.getElementById('dEnc5').ondblclick = () => {
+      swing = 0;
+      document.getElementById('dSwgDisp').textContent = '0%';
+      document.getElementById('dDial5').style.transform = 'rotate(0deg)';
+    };
 
     document.getElementById('dPlay').onclick = toggleDrumsPlay;
     document.getElementById('dPrev').onclick = () => {
