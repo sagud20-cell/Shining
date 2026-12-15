@@ -204,6 +204,7 @@ input[type=file]{display:none}
   <div class="view hide" id="drumView"></div>
 </div>
 <script src="drums.js"></script>
+<script src="synth-ext.js"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 (()=>{
@@ -408,6 +409,8 @@ async function loadDef(){
 function loadBuf(raw,lbl){
   const sr=ctx.sampleRate,len=sr*BUF,cc=Math.min(2,raw.numberOfChannels);
   sBuf=ctx.createBuffer(cc,len,sr);rBuf=ctx.createBuffer(cc,len,sr);
+  window._shiningState={ctx,lim,sBuf};
+
   for(let c=0;c<cc;c++){
     const s=raw.getChannelData(c),d=sBuf.getChannelData(c),r=rBuf.getChannelData(c),cp=Math.min(s.length,len);
     for(let i=0;i<cp;i++)d[i]=s[i];
@@ -571,6 +574,8 @@ const m3=bindMini($('gapB'),$('gapK'),$('gapV'),()=>gap,v=>{
   const n=gap<=1?(gap-.25)/.75*.5:.5+(gap-1)/2*.5;m3.k.style.transform=`rotate(${n*270-135}deg)`;
   if(ctx&&on&&gap<p){const now=ctx.currentTime;ls.forEach(l=>{const mw=now+stepDur(l);if(l.next>mw)l.next=mw;});}
 });
+window._shiningSetGap=v=>{gap=Math.max(.25,Math.min(3,v));m3.v.textContent=gap.toFixed(2)+'×';const n=gap<=1?(gap-.25)/.75*.5:.5+(gap-1)/2*.5;m3.k.style.transform=`rotate(${n*270-135}deg)`;};
+
 const mRev=bindMini($('revB'),$('revK'),$('revV'),()=>revP,v=>{
   revP=Math.max(0,Math.min(1,v));mRev.v.textContent=Math.round(revP*100)+'%';
   mRev.k.style.transform=`rotate(${revP*270-135}deg)`;
