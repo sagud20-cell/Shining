@@ -9,14 +9,24 @@
   let pattern = [], grainRules = Array.from({ length: SLOTS }, () => ({ active: false, slices: [] }));
   let vol = 0.85;
 
-  // FX state
   let fxOn = false;
   let fxState = { drive: 0.25, filter: 0.5, room: 0.2, crush: 0, spread: 0.45 };
 
-  // PO-33 Punch-In FX state
-  let punchFx = null; // 'LOOP8', 'LOOP16', 'SCRATCH', 'HALF', 'DROP', 'REV'
-  let punchLatched = false;
-  let loopAnchorStep = 0;
+  let habitOn = false;
+  let habitMode = 'STEP';
+  let habitState = { mix: 0.45, feed: 0.42, speed: 0.5, stab: 0.25, trim: 0.2, filter: 0.5, drop: 0 };
+  let habitTapIn, habitLP, habitHP, habitWet, habitWow, habitFlutter, habitNoiseGain, habitComp;
+  let habitCapBuf = null, habitCapWrite = 0, habitCapProc = null, habitEchoTimer = null;
+
+  const STEP_RATIOS = [
+    { r: -1.0, lbl: '-1× REV' },
+    { r: 0.5,  lbl: '-1 OCT' },
+    { r: 0.75, lbl: '-5TH' },
+    { r: 1.0,  lbl: '1.0×' },
+    { r: 1.5,  lbl: '+5TH' },
+    { r: 2.0,  lbl: '+1 OCT' },
+    { r: -2.0, lbl: '+1 OCT REV' }
+  ];
 
   window.getDrumsBpm = () => bpm;
   window.setDrumsBpm = (val, silent = false) => {
@@ -51,6 +61,20 @@
     return c;
   }
 
+  function makeTapeNoise(c) {
+    const len = c.sampleRate * 2;
+    const b = c.createBuffer(1, len, c.sampleRate);
+    const d = b.getChannelData(0);
+    let b0 = 0, b1 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.992 * b0 + w * 0.04;
+      b1 = 0.96 * b1 + w * 0.06;
+      d[i] = (b0 + b1) * 0.35 + (Math.random() < 0.0008 ? (Math.random() * 2 - 1) * 0.45 : 0);
+    }
+    return b;
+  }
+
   function applyDrumsFx() {
     if (!ctx || !fxIn) return;
     const now = ctx.currentTime;
@@ -65,13 +89,11 @@
 
     const flt = active ? fxState.filter : 0.5;
     if (flt < 0.47) {
-      const norm = flt / 0.47;
-      const hz = 160 * Math.pow(65, norm);
+      const hz = 160 * Math.pow(65, flt / 0.47);
       fxLP.frequency.setTargetAtTime(hz, now, 0.015);
       fxHP.frequency.setTargetAtTime(24, now, 0.015);
     } else if (flt > 0.53) {
-      const norm = (flt - 0.53) / 0.47;
-      const hz = 40 * Math.pow(85, norm);
+      const hz = 40 * Math.pow(85, (flt - 0.53) / 0.47);
       fxHP.frequency.setTargetAtTime(hz, now, 0.015);
       fxLP.frequency.setTargetAtTime(18500, now, 0.015);
     } else {
@@ -81,6 +103,112 @@
 
     const rm = active ? fxState.room : 0;
     fxRoomWet.gain.setTargetAtTime(rm * 0.65, now, 0.015);
+  }
+
+  function getHabitSpeedInfo() {
+    if (habitMode === 'STEP') {
+      const idx = Math.min(STEP_RATIOS.length - 1, Math.floor(habitState.speed * STEP_RATIOS.length));
+      return STEP_RATIOS[idx];
+    } else {
+      const r = 0.4 + habitState.speed * 1.6;
+      return { r, lbl: r.toFixed(2) + '×' };
+    }
+  }
+
+  function applyHabitFx() {
+    if (!ctx || !habitWet) return;
+    const now = ctx.currentTime;
+    habitWet.gain.setTargetAtTime(habitOn ? habitState.mix * 0.95 : 0, now, 0.02);
+
+    const st = habitOn ? habitState.stab : 0;
+    habitWow.gain.setTargetAtTime(st * 0.0075, now, 0.02);
+    habitFlutter.gain.setTargetAtTime(st * 0.0022, now, 0.02);
+    habitNoiseGain.gain.setTargetAtTime(st * 0.055, now, 0.02);
+
+    const flt = habitState.filter;
+    if (flt < 0.47) {
+      const hz = 180 * Math.pow(55, flt / 0.47);
+      habitLP.frequency.setTargetAtTime(hz, now, 0.02);
+      habitHP.frequency.setTargetAtTime(28, now, 0.02);
+    } else if (flt > 0.53) {
+      const hz = 45 * Math.pow(75, (flt - 0.53) / 0.47);
+      habitHP.frequency.setTargetAtTime(hz, now, 0.02);
+      habitLP.frequency.setTargetAtTime(16000, now, 0.02);
+    } else {
+      habitLP.frequency.setTargetAtTime(16000, now, 0.02);
+      habitHP.frequency.setTargetAtTime(28, now, 0.02);
+    }
+  }
+
+  function fireHabitEcho() {
+    if (!ctx || !habitOn || !habitCapBuf) return;
+    if (habitState.drop > 0.01 && Math.random() < habitState.drop * 0.85) return;
+
+    const now = ctx.currentTime;
+    const sr = ctx.sampleRate;
+    const capLen = habitCapBuf.length;
+    const spInfo = getHabitSpeedInfo();
+    const isRev = spInfo.r < 0;
+    const rate = Math.abs(spInfo.r);
+
+    const sliceSec = Math.max(0.022, 0.55 * Math.pow(1 - habitState.trim, 2.3));
+    const sliceSamples = Math.min(capLen - 16, Math.floor(sliceSec * sr));
+
+    const tempBuf = ctx.createBuffer(1, sliceSamples, sr);
+    const dst = tempBuf.getChannelData(0);
+    const src = habitCapBuf.getChannelData(0);
+
+    const startRead = (habitCapWrite - sliceSamples + capLen) % capLen;
+    let peak = 0;
+    for (let i = 0; i < sliceSamples; i++) {
+      const idx = isRev
+        ? (startRead + sliceSamples - 1 - i) % capLen
+        : (startRead + i) % capLen;
+      const v = src[idx];
+      dst[i] = v;
+      if (Math.abs(v) > peak) peak = Math.abs(v);
+    }
+
+    if (peak < 0.004) return;
+
+    const grainSrc = ctx.createBufferSource();
+    const env = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+
+    grainSrc.buffer = tempBuf;
+    grainSrc.playbackRate.value = rate;
+    grainSrc.detune.value = (Math.random() - 0.5) * habitState.stab * 65;
+    pan.pan.value = (Math.random() * 2 - 1) * 0.65;
+
+    const playDur = sliceSec / rate;
+    const att = Math.min(0.008, playDur * 0.25);
+    const rel = Math.min(0.015, playDur * 0.35);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.85, now + att);
+    env.gain.setValueAtTime(0.85, now + Math.max(att + 0.002, playDur - rel));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + playDur);
+
+    grainSrc.connect(env);
+    env.connect(pan);
+    pan.connect(habitTapIn);
+    grainSrc.start(now);
+
+    if (habitState.feed > 0.02) {
+      const fbAmt = Math.min(0.88, habitState.feed * 0.92);
+      for (let i = 0; i < sliceSamples; i++) {
+        const wIdx = (habitCapWrite + i) % capLen;
+        src[wIdx] = Math.tanh(src[wIdx] + dst[i] * fbAmt);
+      }
+    }
+  }
+
+  function startHabitEngine() {
+    if (habitEchoTimer) clearInterval(habitEchoTimer);
+    habitEchoTimer = setInterval(() => {
+      if (!habitOn || !ctx) return;
+      fireHabitEcho();
+    }, Math.max(28, Math.round(240 * Math.pow(1 - habitState.trim, 1.6) + 28)));
   }
 
   window.initDrumsAudio = (audioCtx, limiterNode) => {
@@ -125,6 +253,67 @@
     roomMerge.connect(roomFilter);
     roomFilter.connect(fxRoomWet);
 
+    habitCapBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    habitCapProc = ctx.createScriptProcessor(1024, 1, 1);
+    habitCapProc.onaudioprocess = e => {
+      const inp = e.inputBuffer.getChannelData(0);
+      const cap = habitCapBuf.getChannelData(0);
+      const len = cap.length;
+      for (let i = 0; i < inp.length; i++) {
+        cap[habitCapWrite] = cap[habitCapWrite] * 0.35 + inp[i];
+        habitCapWrite = (habitCapWrite + 1) % len;
+      }
+    };
+    const silentSink = ctx.createGain();
+    silentSink.gain.value = 0;
+    habitCapProc.connect(silentSink);
+    silentSink.connect(ctx.destination);
+
+    habitTapIn = ctx.createGain();
+    const hDelay = ctx.createDelay(0.1);
+    hDelay.delayTime.value = 0.018;
+    const wowOsc = ctx.createOscillator();
+    const fltOsc = ctx.createOscillator();
+    wowOsc.frequency.value = 0.75;
+    fltOsc.type = 'triangle';
+    fltOsc.frequency.value = 6.8;
+    habitWow = ctx.createGain();
+    habitFlutter = ctx.createGain();
+    wowOsc.connect(habitWow);
+    habitWow.connect(hDelay.delayTime);
+    fltOsc.connect(habitFlutter);
+    habitFlutter.connect(hDelay.delayTime);
+    wowOsc.start();
+    fltOsc.start();
+
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = makeTapeNoise(ctx);
+    noiseSrc.loop = true;
+    habitNoiseGain = ctx.createGain();
+    habitNoiseGain.gain.value = 0;
+    noiseSrc.connect(habitNoiseGain);
+    noiseSrc.start();
+
+    habitHP = ctx.createBiquadFilter();
+    habitHP.type = 'highpass';
+    habitLP = ctx.createBiquadFilter();
+    habitLP.type = 'lowpass';
+    habitLP.Q.value = 1.5;
+
+    habitComp = ctx.createDynamicsCompressor();
+    habitComp.threshold.value = -10;
+    habitComp.ratio.value = 8;
+
+    habitWet = ctx.createGain();
+    habitWet.gain.value = 0;
+
+    habitTapIn.connect(hDelay);
+    habitNoiseGain.connect(hDelay);
+    hDelay.connect(habitHP);
+    habitHP.connect(habitLP);
+    habitLP.connect(habitComp);
+    habitComp.connect(habitWet);
+
     dGain = ctx.createGain();
     dGain.gain.value = vol;
 
@@ -136,10 +325,14 @@
 
     fxLP.connect(dGain);
     fxLP.connect(roomSend);
+    fxLP.connect(habitCapProc);
     fxRoomWet.connect(dGain);
+    habitWet.connect(dGain);
     dGain.connect(outNode);
 
     applyDrumsFx();
+    applyHabitFx();
+    startHabitEngine();
     generateDefaultBank();
     mutatePattern();
   };
@@ -164,16 +357,6 @@
       for (let i = 0; i < newLen; i++) dst[i] = src[startIdx + i] || 0;
     }
     return trimmed;
-  }
-
-  function makeReversedBuffer(srcBuf) {
-    const rev = ctx.createBuffer(srcBuf.numberOfChannels, srcBuf.length, srcBuf.sampleRate);
-    for (let c = 0; c < srcBuf.numberOfChannels; c++) {
-      const s = srcBuf.getChannelData(c);
-      const d = rev.getChannelData(c);
-      for (let i = 0; i < srcBuf.length; i++) d[i] = s[srcBuf.length - 1 - i];
-    }
-    return rev;
   }
 
   function generateDefaultBank() {
@@ -234,33 +417,18 @@
     return Math.max(-0.95, Math.min(0.95, raw));
   }
 
-  function triggerSlot(slotIdx, vel = 1.0, panJitter = 0, stepNum = 0) {
+  function triggerSlot(slotIdx, vel = 1.0, panJitter = 0) {
     if (!ctx || !buf[slotIdx]) return;
     const now = ctx.currentTime;
-    const rawSample = buf[slotIdx];
-    const isRev = punchFx === 'REV';
-    const sample = isRev ? makeReversedBuffer(rawSample) : rawSample;
+    const sample = buf[slotIdx];
     const rule = grainRules[slotIdx];
     const basePan = calcSlotPan(slotIdx, panJitter);
-
-    // Модификаторы скорости/питча от PO-33 Punch-In FX
-    let rateMult = 1.0;
-    let scratchDrop = false;
-    if (punchFx === 'HALF') rateMult = 0.55;
-    else if (punchFx === 'SCRATCH') {
-      rateMult = 1.25 - (stepNum % 4) * 0.22;
-      scratchDrop = true;
-    }
 
     if (!rule || !rule.active) {
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
       const pan = ctx.createStereoPanner();
       src.buffer = sample;
-      src.playbackRate.setValueAtTime(rateMult, now);
-      if (scratchDrop) {
-        src.playbackRate.exponentialRampToValueAtTime(0.28, now + Math.min(0.25, sample.duration));
-      }
       g.gain.value = vel;
       pan.pan.value = basePan;
       src.connect(g);
@@ -274,11 +442,7 @@
         const g = ctx.createGain();
         const pan = ctx.createStereoPanner();
         src.buffer = sample;
-        const r = sl.rate * rateMult;
-        src.playbackRate.setValueAtTime(r, cursor);
-        if (scratchDrop) {
-          src.playbackRate.exponentialRampToValueAtTime(Math.max(0.2, r * 0.35), cursor + sl.dur);
-        }
+        src.playbackRate.value = sl.rate;
         const slicePan = (slotIdx === 0 || slotIdx === 7)
           ? sl.pan * 0.25 * fxState.spread
           : Math.max(-0.95, Math.min(0.95, basePan * 0.5 + sl.pan * fxState.spread));
@@ -293,13 +457,12 @@
         src.connect(g);
         g.connect(pan);
         pan.connect(fxIn);
-        src.start(cursor, Math.min(sl.offset, Math.max(0, sample.duration - 0.02)), playLen * r);
+        src.start(cursor, Math.min(sl.offset, Math.max(0, sample.duration - 0.02)), playLen * sl.rate);
         cursor += playLen;
       });
     }
   }
 
-  // Секвенсор с поддержкой PO-33 Punch-In FX
   function toggleDrumsPlay() {
     if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
     isPlaying = !isPlaying;
@@ -312,39 +475,12 @@
       step = 0;
       const tick = () => {
         if (!isPlaying) return;
-
-        let playStep = step;
-        let stepIntervalMs = (60 / bpm / 4) * 1000;
-        let skipHit = false;
-
-        if (punchFx === 'LOOP8') {
-          playStep = loopAnchorStep + (step % 2);
-        } else if (punchFx === 'LOOP16') {
-          playStep = loopAnchorStep;
-          stepIntervalMs *= 0.5;
-        } else if (punchFx === 'HALF') {
-          stepIntervalMs *= 1.65;
-        } else if (punchFx === 'DROP') {
-          skipHit = (step % 4 === 1 || step % 4 === 3 || Math.random() < 0.38);
-        } else if (punchFx === 'SCRATCH') {
-          playStep = (loopAnchorStep + ((step % 2 === 0) ? 0 : 15)) % 16;
-          stepIntervalMs *= 0.75;
-        }
-
-        const ev = pattern[playStep % 16];
-        if (ev && !skipHit) {
-          triggerSlot(ev.slot, ev.vel, ev.panJitter || 0, step);
-        }
-
+        const ev = pattern[step];
+        if (ev) triggerSlot(ev.slot, ev.vel, ev.panJitter || 0);
         const led = document.getElementById('dStep');
-        if (led) {
-          led.textContent = punchFx
-            ? `FX:${punchFx}`
-            : `STEP ${String((playStep % 16) + 1).padStart(2, '0')}/16`;
-        }
-
+        if (led) led.textContent = `STEP ${String(step + 1).padStart(2, '0')}/16`;
         step = (step + 1) % 16;
-        timer = setTimeout(tick, stepIntervalMs);
+        timer = setTimeout(tick, (60 / bpm / 4) * 1000);
       };
       tick();
     } else {
@@ -376,7 +512,7 @@
           </div>
           <button class="pb" id="dRec" title="Запись с микрофона 2с">●</button>
         </div>
-        <div class="enc" id="dEnc1" style="width:82px;height:82px"><div class="dial" id="dDial1" style="width:62px;height:62px"><div class="mark"></div></div></div>
+        <div class="enc" id="dEnc1" style="width:84px;height:84px"><div class="dial" id="dDial1" style="width:64px;height:64px"><div class="mark"></div></div></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="hint">Энкодер 1: Выбор слота</span>
           <label class="wb" style="height:20px;font-size:9px" for="dFin">[FILE]</label>
@@ -386,34 +522,19 @@
 
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center">
         <div class="kcol" style="border:1px solid var(--line);padding:6px">
-          <div class="enc" id="dEnc2" style="width:64px;height:64px"><div class="dial" id="dDial2" style="width:46px;height:46px"><div class="mark"></div></div></div>
+          <div class="enc" id="dEnc2" style="width:66px;height:66px"><div class="dial" id="dDial2" style="width:48px;height:48px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Ритм-паттерн</div>
         </div>
 
         <div class="kcol" style="border:1px solid var(--line);padding:6px">
           <div style="border:1px solid var(--hi);padding:1px 8px;font-size:11px;margin-bottom:3px" id="dBpmDisp">${bpm}</div>
-          <div class="enc" id="dEnc4" style="width:52px;height:52px"><div class="dial" id="dDial4" style="width:36px;height:36px"><div class="mark"></div></div></div>
+          <div class="enc" id="dEnc4" style="width:54px;height:54px"><div class="dial" id="dDial4" style="width:38px;height:38px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:3px">BPM</div>
         </div>
 
         <div class="kcol" style="border:1px solid var(--line);padding:6px">
-          <div class="enc" id="dEnc3" style="width:64px;height:64px"><div class="dial" id="dDial3" style="width:46px;height:46px"><div class="mark"></div></div></div>
+          <div class="enc" id="dEnc3" style="width:66px;height:66px"><div class="dial" id="dDial3" style="width:48px;height:48px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Грануляция</div>
-        </div>
-      </div>
-
-      <div class="sgrp" style="padding:6px">
-        <div class="sttl" style="display:flex;justify-content:space-between;align-items:center;padding:0 2px">
-          <span>PUNCH-IN FX (PO-33)</span>
-          <span id="dPunchHint" style="font-size:7px;color:var(--dim)">УДЕРЖАНИЕ / 2×КЛИК=LOCK</span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">
-          <button class="sbtn d-pfx" data-fx="LOOP8">LOOP 1/8</button>
-          <button class="sbtn d-pfx" data-fx="LOOP16">ROLL 1/16</button>
-          <button class="sbtn d-pfx" data-fx="SCRATCH">SCRATCH</button>
-          <button class="sbtn d-pfx" data-fx="HALF">HALF-TIME</button>
-          <button class="sbtn d-pfx" data-fx="DROP">DROP-OUT</button>
-          <button class="sbtn d-pfx" data-fx="REV">REVERSE</button>
         </div>
       </div>
 
@@ -431,6 +552,27 @@
         </div>
       </div>
 
+      <div class="mem" id="dHabBox">
+        <div class="mhead" id="dHabHead" style="cursor:pointer;border-bottom:0;padding-bottom:0">
+          <span class="mtitle">▸ HABIT // ECHO</span>
+          <button class="mtog" id="dHabTog">BYPASS</button>
+        </div>
+        <div class="mgrid off" id="dHabGrid" style="display:none;border-top:1px solid var(--line);padding-top:7px;margin-top:4px">
+          <div class="frow"><label>Echo Mix</label><input type="range" id="hMixS" min="0" max="100" value="45"><span id="hMixV">45%</span></div>
+          <div class="frow"><label>Feedback</label><input type="range" id="hFedS" min="0" max="100" value="42"><span id="hFedV">42%</span></div>
+          <div style="display:grid;grid-template-columns:72px 46px 1fr 48px;align-items:center;gap:5px;font-size:10px">
+            <label style="color:var(--dim);text-transform:uppercase">Speed</label>
+            <button class="sbtn on" id="hSpdMode" style="padding:2px 0;font-size:8px">STEP</button>
+            <input type="range" id="hSpdS" min="0" max="100" value="50">
+            <span id="hSpdV" style="text-align:right;font-size:8.5px">1.0×</span>
+          </div>
+          <div class="frow"><label>Stability</label><input type="range" id="hStbS" min="0" max="100" value="25"><span id="hStbV">25%</span></div>
+          <div class="frow"><label>Trimmer</label><input type="range" id="hTrmS" min="0" max="100" value="20"><span id="hTrmV">20%</span></div>
+          <div class="frow"><label>Filter LP/HP</label><input type="range" id="hFltS" min="0" max="100" value="50"><span id="hFltV">THRU</span></div>
+          <div class="frow"><label>Dropper</label><input type="range" id="hDrpS" min="0" max="100" value="0"><span id="hDrpV">0%</span></div>
+        </div>
+      </div>
+
       <div class="tel">
         <div class="tcell"><div class="tlbl">Секвенсор</div><div class="tval" id="dStep">STOP</div></div>
         <div class="tcell"><div class="tlbl">Деструктор</div><div class="tval" id="dGrSt">ЧИСТЫЙ</div></div>
@@ -438,79 +580,35 @@
       </div>
     `;
 
-    // Привязка PO-33 Punch-In FX кнопок (Momentary Hold + Double Click Latch)
-    const pfxBtns = Array.from(root.querySelectorAll('.d-pfx'));
-    const syncPunchUI = () => {
-      pfxBtns.forEach(b => b.classList.toggle('on', punchFx === b.dataset.fx));
-      const hint = document.getElementById('dPunchHint');
-      if (hint) {
-        hint.textContent = punchLatched && punchFx ? `LOCKED: ${punchFx}` : 'УДЕРЖАНИЕ / 2×КЛИК=LOCK';
-        hint.style.color = punchLatched && punchFx ? 'var(--fg)' : 'var(--dim)';
-      }
-    };
-
-    const engagePunch = (fxName, latch = false) => {
-      if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
-      if (punchFx !== fxName) {
-        loopAnchorStep = (step + 15) % 16;
-      }
-      punchFx = fxName;
-      punchLatched = latch;
-      syncPunchUI();
-    };
-
-    const releasePunch = () => {
-      if (punchLatched) return;
-      punchFx = null;
-      syncPunchUI();
-    };
-
-    pfxBtns.forEach(btn => {
-      const fx = btn.dataset.fx;
-      btn.onmousedown = () => engagePunch(fx, false);
-      btn.ontouchstart = e => { e.preventDefault(); engagePunch(fx, false); };
-      btn.ondblclick = () => {
-        if (punchLatched && punchFx === fx) {
-          punchLatched = false;
-          punchFx = null;
-        } else {
-          engagePunch(fx, true);
-        }
-        syncPunchUI();
+    const bindPanel = (headId, gridId, togId, titleBase, onToggle) => {
+      let open = false;
+      const head = document.getElementById(headId);
+      const grid = document.getElementById(gridId);
+      const title = head.querySelector('.mtitle');
+      const tog = document.getElementById(togId);
+      const setOpen = v => {
+        open = v;
+        grid.style.display = open ? 'flex' : 'none';
+        head.style.borderBottom = open ? '1px solid var(--line)' : '0';
+        head.style.paddingBottom = open ? '6px' : '0';
+        title.textContent = (open ? '▾ ' : '▸ ') + titleBase;
       };
-    });
-    window.addEventListener('mouseup', releasePunch);
-    window.addEventListener('touchend', releasePunch);
-
-    // Сворачивание и активация панели DRUMS // FX & PAN
-    let fxOpen = false;
-    const dFxHead = document.getElementById('dFxHead');
-    const dFxGrid = document.getElementById('dFxGrid');
-    const dFxTitle = dFxHead.querySelector('.mtitle');
-    const dFxTog = document.getElementById('dFxTog');
-
-    const setFxOpen = (open) => {
-      fxOpen = open;
-      dFxGrid.style.display = fxOpen ? 'flex' : 'none';
-      dFxHead.style.borderBottom = fxOpen ? '1px solid var(--line)' : '0';
-      dFxHead.style.paddingBottom = fxOpen ? '6px' : '0';
-      dFxTitle.textContent = (fxOpen ? '▾ ' : '▸ ') + 'DRUMS // FX & PAN';
+      head.onclick = e => { if (e.target !== tog) setOpen(!open); };
+      tog.onclick = () => {
+        if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
+        const isOn = onToggle();
+        tog.textContent = isOn ? 'ACTIVE' : 'BYPASS';
+        tog.classList.toggle('on', isOn);
+        grid.classList.toggle('off', !isOn);
+        if (isOn && !open) setOpen(true);
+      };
     };
 
-    dFxHead.onclick = (e) => {
-      if (e.target === dFxTog) return;
-      setFxOpen(!fxOpen);
-    };
-
-    dFxTog.onclick = () => {
-      if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
+    bindPanel('dFxHead', 'dFxGrid', 'dFxTog', 'DRUMS // FX & PAN', () => {
       fxOn = !fxOn;
-      dFxTog.textContent = fxOn ? 'ACTIVE' : 'BYPASS';
-      dFxTog.classList.toggle('on', fxOn);
-      dFxGrid.classList.toggle('off', !fxOn);
-      if (fxOn && !fxOpen) setFxOpen(true);
       applyDrumsFx();
-    };
+      return fxOn;
+    });
 
     document.getElementById('dDrvS').oninput = e => {
       document.getElementById('dDrvV').textContent = e.target.value + '%';
@@ -536,6 +634,58 @@
     document.getElementById('dPanS').oninput = e => {
       document.getElementById('dPanV').textContent = e.target.value + '%';
       fxState.spread = e.target.value * 0.01;
+    };
+
+    bindPanel('dHabHead', 'dHabGrid', 'dHabTog', 'HABIT // ECHO', () => {
+      habitOn = !habitOn;
+      applyHabitFx();
+      if (habitOn) startHabitEngine();
+      return habitOn;
+    });
+
+    const updSpeedLabel = () => {
+      document.getElementById('hSpdV').textContent = getHabitSpeedInfo().lbl;
+    };
+
+    document.getElementById('hMixS').oninput = e => {
+      document.getElementById('hMixV').textContent = e.target.value + '%';
+      habitState.mix = e.target.value * 0.01;
+      applyHabitFx();
+    };
+    document.getElementById('hFedS').oninput = e => {
+      document.getElementById('hFedV').textContent = e.target.value + '%';
+      habitState.feed = e.target.value * 0.01;
+    };
+    document.getElementById('hSpdMode').onclick = () => {
+      habitMode = habitMode === 'STEP' ? 'SMOOTH' : 'STEP';
+      const b = document.getElementById('hSpdMode');
+      b.textContent = habitMode;
+      b.classList.toggle('on', habitMode === 'STEP');
+      updSpeedLabel();
+    };
+    document.getElementById('hSpdS').oninput = e => {
+      habitState.speed = e.target.value * 0.01;
+      updSpeedLabel();
+    };
+    document.getElementById('hStbS').oninput = e => {
+      document.getElementById('hStbV').textContent = e.target.value + '%';
+      habitState.stab = e.target.value * 0.01;
+      applyHabitFx();
+    };
+    document.getElementById('hTrmS').oninput = e => {
+      document.getElementById('hTrmV').textContent = e.target.value + '%';
+      habitState.trim = e.target.value * 0.01;
+      if (habitOn) startHabitEngine();
+    };
+    document.getElementById('hFltS').oninput = e => {
+      const v = +e.target.value;
+      document.getElementById('hFltV').textContent = v < 47 ? `LP ${Math.round((47 - v) / 47 * 100)}%` : (v > 53 ? `HP ${Math.round((v - 53) / 47 * 100)}%` : 'THRU');
+      habitState.filter = v * 0.01;
+      applyHabitFx();
+    };
+    document.getElementById('hDrpS').oninput = e => {
+      document.getElementById('hDrpV').textContent = e.target.value + '%';
+      habitState.drop = e.target.value * 0.01;
     };
 
     const updSlotUI = () => {
@@ -595,7 +745,7 @@
     document.getElementById('dPlay').onclick = toggleDrumsPlay;
     document.getElementById('dPrev').onclick = () => {
       if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
-      triggerSlot(curSlot, 0.95, 0, 0);
+      triggerSlot(curSlot, 0.95, 0);
     };
     document.getElementById('dGrRst').onclick = () => {
       mutateGranular(true);
