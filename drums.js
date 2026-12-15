@@ -1,10 +1,17 @@
 (() => {
   const SLOTS = 8, MAX_SEC = 2.0;
   const NAMES = ['KICK', 'SNARE', 'HAT', 'RIM', 'TOM', 'CLAP', 'ZAP', 'SUB'];
-  let ctx, outNode, dGain, buf = Array(SLOTS).fill(null);
+  const BASE_PAN = [0, -0.18, 0.38, -0.45, 0.25, -0.32, 0.5, 0];
+
+  let ctx, outNode, dGain, fxIn, fxDrive, fxDriveTrim, fxCrush, fxLP, fxHP, fxRoomWet;
+  let buf = Array(SLOTS).fill(null);
   let curSlot = 0, bpm = 120, isPlaying = false, step = 0, timer = null, isRec = false;
   let pattern = [], grainRules = Array.from({ length: SLOTS }, () => ({ active: false, slices: [] }));
   let vol = 0.85;
+
+  // FX state
+  let fxOn = false;
+  let fxState = { drive: 0.25, filter: 0.5, room: 0.2, crush: 0, spread: 0.45 };
 
   window.getDrumsBpm = () => bpm;
   window.setDrumsBpm = (val, silent = false) => {
@@ -14,17 +21,127 @@
     if (!silent && window.onDrumsBpmChange) window.onDrumsBpmChange(bpm);
   };
 
+  function makeDriveCurve(amount) {
+    const n = 1024, c = new Float32Array(n);
+    const k = 1 + amount * 28;
+    const norm = Math.tanh(k);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      c[i] = amount <= 0.005 ? x : Math.tanh(k * x) / norm;
+    }
+    return c;
+  }
+
+  function makeCrushCurve(amount) {
+    const n = 1024, c = new Float32Array(n);
+    if (amount <= 0.01) {
+      for (let i = 0; i < n; i++) c[i] = (i * 2) / n - 1;
+      return c;
+    }
+    const steps = Math.max(3, Math.round(64 * Math.pow(1 - amount, 2.2)));
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      c[i] = Math.round(x * steps) / steps;
+    }
+    return c;
+  }
+
+  function applyDrumsFx() {
+    if (!ctx || !fxIn) return;
+    const now = ctx.currentTime;
+    const active = fxOn;
+
+    const drv = active ? fxState.drive : 0;
+    fxDrive.curve = makeDriveCurve(drv);
+    fxDriveTrim.gain.setTargetAtTime(1 - drv * 0.42, now, 0.015);
+
+    const cr = active ? fxState.crush : 0;
+    fxCrush.curve = makeCrushCurve(cr);
+
+    const flt = active ? fxState.filter : 0.5;
+    if (flt < 0.47) {
+      const norm = flt / 0.47;
+      const hz = 160 * Math.pow(65, norm);
+      fxLP.frequency.setTargetAtTime(hz, now, 0.015);
+      fxHP.frequency.setTargetAtTime(24, now, 0.015);
+    } else if (flt > 0.53) {
+      const norm = (flt - 0.53) / 0.47;
+      const hz = 40 * Math.pow(85, norm);
+      fxHP.frequency.setTargetAtTime(hz, now, 0.015);
+      fxLP.frequency.setTargetAtTime(18500, now, 0.015);
+    } else {
+      fxLP.frequency.setTargetAtTime(18500, now, 0.015);
+      fxHP.frequency.setTargetAtTime(24, now, 0.015);
+    }
+
+    const rm = active ? fxState.room : 0;
+    fxRoomWet.gain.setTargetAtTime(rm * 0.65, now, 0.015);
+  }
+
+  // Инициализация аудио-узлов драм-машины
   window.initDrumsAudio = (audioCtx, limiterNode) => {
     if (ctx) return;
     ctx = audioCtx;
     outNode = limiterNode;
+
+    fxIn = ctx.createGain();
+    fxDrive = ctx.createWaveShaper();
+    fxDrive.oversample = '2x';
+    fxDriveTrim = ctx.createGain();
+    fxCrush = ctx.createWaveShaper();
+
+    fxHP = ctx.createBiquadFilter();
+    fxHP.type = 'highpass';
+    fxHP.frequency.value = 24;
+
+    fxLP = ctx.createBiquadFilter();
+    fxLP.type = 'lowpass';
+    fxLP.frequency.value = 18500;
+    fxLP.Q.value = 1.4;
+
+    // Short Room Reverb (4 короткие линии задержки)
+    const roomSend = ctx.createGain();
+    roomSend.gain.value = 0.45;
+    const roomMerge = ctx.createChannelMerger(2);
+    const roomFilter = ctx.createBiquadFilter();
+    roomFilter.type = 'lowpass';
+    roomFilter.frequency.value = 3400;
+    fxRoomWet = ctx.createGain();
+    fxRoomWet.gain.value = 0;
+
+    [0.019, 0.027, 0.037, 0.047].forEach((t, idx) => {
+      const d = ctx.createDelay(0.15);
+      const fb = ctx.createGain();
+      d.delayTime.value = t;
+      fb.gain.value = 0.56 + idx * 0.03;
+      roomSend.connect(d);
+      d.connect(fb);
+      fb.connect(d);
+      d.connect(roomMerge, 0, idx % 2);
+    });
+    roomMerge.connect(roomFilter);
+    roomFilter.connect(fxRoomWet);
+
     dGain = ctx.createGain();
     dGain.gain.value = vol;
+
+    fxIn.connect(fxDrive);
+    fxDrive.connect(fxDriveTrim);
+    fxDriveTrim.connect(fxCrush);
+    fxCrush.connect(fxHP);
+    fxHP.connect(fxLP);
+
+    fxLP.connect(dGain);
+    fxLP.connect(roomSend);
+    fxRoomWet.connect(dGain);
     dGain.connect(outNode);
+
+    applyDrumsFx();
     generateDefaultBank();
     mutatePattern();
   };
 
+  // Обрезка тишины в начале сэмпла
   function trimSilence(audioBuffer) {
     const sr = audioBuffer.sampleRate;
     const ch0 = audioBuffer.getChannelData(0);
@@ -47,6 +164,7 @@
     return trimmed;
   }
 
+  // Генерация 8 стартовых синтезированных сэмплов
   function generateDefaultBank() {
     const sr = ctx.sampleRate;
     for (let s = 0; s < SLOTS; s++) {
@@ -68,6 +186,7 @@
     }
   }
 
+  // Энкодер 2: Мутация ритмического паттерна (16 шагов)
   function mutatePattern() {
     const activeSlots = buf.map((b, i) => b ? i : -1).filter(i => i >= 0);
     if (!activeSlots.length) return;
@@ -75,10 +194,11 @@
       const prob = idx % 4 === 0 ? 0.85 : (idx % 2 === 0 ? 0.55 : 0.35);
       if (Math.random() > prob) return null;
       const slot = idx === 0 ? 0 : activeSlots[Math.floor(Math.random() * activeSlots.length)];
-      return { slot, vel: 0.6 + Math.random() * 0.4 };
+      return { slot, vel: 0.6 + Math.random() * 0.4, panJitter: (Math.random() * 2 - 1) * 0.45 };
     });
   }
 
+  // Энкодер 3: Гранулярное ломание сэмплов (2-3 микро-гранулы в пределах длины оригинала)
   function mutateGranular(reset = false) {
     for (let s = 0; s < SLOTS; s++) {
       if (reset || !buf[s]) {
@@ -98,19 +218,32 @@
     }
   }
 
-  function triggerSlot(slotIdx, vel = 1.0) {
+  // Расчет панорамы слота с учетом Stereo Spread (слоты 01 и 08 всегда в центре)
+  function calcSlotPan(slotIdx, panJitter = 0) {
+    if (slotIdx === 0 || slotIdx === 7) return 0;
+    const spread = fxState.spread;
+    const raw = (BASE_PAN[slotIdx] * 1.6 + panJitter) * spread;
+    return Math.max(-0.95, Math.min(0.95, raw));
+  }
+
+  // Воспроизведение сэмпла (целого или гранулированного)
+  function triggerSlot(slotIdx, vel = 1.0, panJitter = 0) {
     if (!ctx || !buf[slotIdx]) return;
     const now = ctx.currentTime;
     const sample = buf[slotIdx];
     const rule = grainRules[slotIdx];
+    const basePan = calcSlotPan(slotIdx, panJitter);
 
     if (!rule || !rule.active) {
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
+      const pan = ctx.createStereoPanner();
       src.buffer = sample;
       g.gain.value = vel;
+      pan.pan.value = basePan;
       src.connect(g);
-      g.connect(dGain);
+      g.connect(pan);
+      pan.connect(fxIn);
       src.start(now);
     } else {
       let cursor = now;
@@ -120,7 +253,10 @@
         const pan = ctx.createStereoPanner();
         src.buffer = sample;
         src.playbackRate.value = sl.rate;
-        pan.pan.value = sl.pan;
+        const slicePan = (slotIdx === 0 || slotIdx === 7)
+          ? sl.pan * 0.25 * fxState.spread
+          : Math.max(-0.95, Math.min(0.95, basePan * 0.5 + sl.pan * fxState.spread));
+        pan.pan.value = slicePan;
 
         const playLen = sl.dur;
         g.gain.setValueAtTime(0.001, cursor);
@@ -130,13 +266,14 @@
 
         src.connect(g);
         g.connect(pan);
-        pan.connect(dGain);
+        pan.connect(fxIn);
         src.start(cursor, Math.min(sl.offset, Math.max(0, sample.duration - 0.02)), playLen * sl.rate);
         cursor += playLen;
       });
     }
   }
 
+  // Секвенсор
   function toggleDrumsPlay() {
     if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
     isPlaying = !isPlaying;
@@ -150,7 +287,7 @@
       const tick = () => {
         if (!isPlaying) return;
         const ev = pattern[step];
-        if (ev) triggerSlot(ev.slot, ev.vel);
+        if (ev) triggerSlot(ev.slot, ev.vel, ev.panJitter || 0);
         const led = document.getElementById('dStep');
         if (led) led.textContent = `STEP ${String(step + 1).padStart(2, '0')}/16`;
         step = (step + 1) % 16;
@@ -162,6 +299,7 @@
     }
   }
 
+  // Построение UI драм-машины внутри контейнера #drumView
   window.mountDrumsUI = () => {
     const root = document.getElementById('drumView');
     if (!root) return;
@@ -177,47 +315,117 @@
         </div>
       </div>
 
-      <div style="border:1px solid var(--line);background:var(--panel);padding:12px;display:flex;flex-direction:column;align-items:center;gap:10px">
+      <div style="border:1px solid var(--line);background:var(--panel);padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px">
         <div style="display:flex;align-items:center;gap:14px">
           <button class="pb" id="dPrev" title="Прослушать сэмпл">▶</button>
-          <div style="border:1px solid var(--fg);padding:6px 14px;text-align:center;min-width:96px">
+          <div style="border:1px solid var(--fg);padding:5px 14px;text-align:center;min-width:96px">
             <div style="font-size:16px;letter-spacing:2px" id="dSlotDisp">01</div>
             <div style="font-size:8px;color:var(--dim)" id="dSlotName">KICK (0.45с)</div>
           </div>
           <button class="pb" id="dRec" title="Запись с микрофона 2с">●</button>
         </div>
-        <div class="enc" id="dEnc1" style="width:96px;height:96px"><div class="dial" id="dDial1" style="width:72px;height:72px"><div class="mark"></div></div></div>
+        <div class="enc" id="dEnc1" style="width:90px;height:90px"><div class="dial" id="dDial1" style="width:68px;height:68px"><div class="mark"></div></div></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="hint">Энкодер 1: Выбор слота</span>
-          <label class="wb" style="height:24px;font-size:9px" for="dFin">[FILE]</label>
+          <label class="wb" style="height:22px;font-size:9px" for="dFin">[FILE]</label>
           <input type="file" id="dFin" accept="audio/*" style="display:none">
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center;margin-top:4px">
-        <div class="kcol" style="border:1px solid var(--line);padding:8px">
-          <div class="enc" id="dEnc2" style="width:74px;height:74px"><div class="dial" id="dDial2" style="width:54px;height:54px"><div class="mark"></div></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center">
+        <div class="kcol" style="border:1px solid var(--line);padding:7px">
+          <div class="enc" id="dEnc2" style="width:70px;height:70px"><div class="dial" id="dDial2" style="width:50px;height:50px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Ритм-паттерн</div>
         </div>
 
-        <div class="kcol" style="border:1px solid var(--line);padding:8px">
+        <div class="kcol" style="border:1px solid var(--line);padding:7px">
           <div style="border:1px solid var(--hi);padding:2px 8px;font-size:12px;margin-bottom:4px" id="dBpmDisp">${bpm}</div>
-          <div class="enc" id="dEnc4" style="width:62px;height:62px"><div class="dial" id="dDial4" style="width:44px;height:44px"><div class="mark"></div></div></div>
+          <div class="enc" id="dEnc4" style="width:58px;height:58px"><div class="dial" id="dDial4" style="width:40px;height:40px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">BPM</div>
         </div>
 
-        <div class="kcol" style="border:1px solid var(--line);padding:8px">
-          <div class="enc" id="dEnc3" style="width:74px;height:74px"><div class="dial" id="dDial3" style="width:54px;height:54px"><div class="mark"></div></div></div>
+        <div class="kcol" style="border:1px solid var(--line);padding:7px">
+          <div class="enc" id="dEnc3" style="width:70px;height:70px"><div class="dial" id="dDial3" style="width:50px;height:50px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Грануляция</div>
         </div>
       </div>
 
-      <div class="tel" style="margin-top:4px">
+      <div class="mem" id="dFxBox">
+        <div class="mhead" id="dFxHead" style="cursor:pointer;border-bottom:0;padding-bottom:0">
+          <span class="mtitle">▸ DRUMS // FX &amp; PAN</span>
+          <button class="mtog" id="dFxTog">BYPASS</button>
+        </div>
+        <div class="mgrid off" id="dFxGrid" style="display:none;border-top:1px solid var(--line);padding-top:7px;margin-top:4px">
+          <div class="frow"><label>Punch / Drive</label><input type="range" id="dDrvS" min="0" max="100" value="25"><span id="dDrvV">25%</span></div>
+          <div class="frow"><label>Filter LP/HP</label><input type="range" id="dFltS" min="0" max="100" value="50"><span id="dFltV">THRU</span></div>
+          <div class="frow"><label>Short Room</label><input type="range" id="dRomS" min="0" max="100" value="20"><span id="dRomV">20%</span></div>
+          <div class="frow"><label>Bit-Crush</label><input type="range" id="dCrsS" min="0" max="100" value="0"><span id="dCrsV">0%</span></div>
+          <div class="frow"><label>Stereo Pan</label><input type="range" id="dPanS" min="0" max="100" value="45"><span id="dPanV">45%</span></div>
+        </div>
+      </div>
+
+      <div class="tel">
         <div class="tcell"><div class="tlbl">Секвенсор</div><div class="tval" id="dStep">STOP</div></div>
         <div class="tcell"><div class="tlbl">Деструктор</div><div class="tval" id="dGrSt">ЧИСТЫЙ</div></div>
         <div class="tcell"><div class="tlbl">Сброс гранул</div><div class="tval" id="dGrRst" style="cursor:pointer;text-decoration:underline">СБРОСИТЬ</div></div>
       </div>
     `;
+
+    // Сворачивание и активация панели DRUMS // FX & PAN
+    let fxOpen = false;
+    const dFxHead = document.getElementById('dFxHead');
+    const dFxGrid = document.getElementById('dFxGrid');
+    const dFxTitle = dFxHead.querySelector('.mtitle');
+    const dFxTog = document.getElementById('dFxTog');
+
+    const setFxOpen = (open) => {
+      fxOpen = open;
+      dFxGrid.style.display = fxOpen ? 'flex' : 'none';
+      dFxHead.style.borderBottom = fxOpen ? '1px solid var(--line)' : '0';
+      dFxHead.style.paddingBottom = fxOpen ? '6px' : '0';
+      dFxTitle.textContent = (fxOpen ? '▾ ' : '▸ ') + 'DRUMS // FX & PAN';
+    };
+
+    dFxHead.onclick = (e) => {
+      if (e.target === dFxTog) return;
+      setFxOpen(!fxOpen);
+    };
+
+    dFxTog.onclick = () => {
+      if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
+      fxOn = !fxOn;
+      dFxTog.textContent = fxOn ? 'ACTIVE' : 'BYPASS';
+      dFxTog.classList.toggle('on', fxOn);
+      dFxGrid.classList.toggle('off', !fxOn);
+      if (fxOn && !fxOpen) setFxOpen(true);
+      applyDrumsFx();
+    };
+
+    document.getElementById('dDrvS').oninput = e => {
+      document.getElementById('dDrvV').textContent = e.target.value + '%';
+      fxState.drive = e.target.value * 0.01;
+      applyDrumsFx();
+    };
+    document.getElementById('dFltS').oninput = e => {
+      const v = +e.target.value;
+      document.getElementById('dFltV').textContent = v < 47 ? `LP ${Math.round((47 - v) / 47 * 100)}%` : (v > 53 ? `HP ${Math.round((v - 53) / 47 * 100)}%` : 'THRU');
+      fxState.filter = v * 0.01;
+      applyDrumsFx();
+    };
+    document.getElementById('dRomS').oninput = e => {
+      document.getElementById('dRomV').textContent = e.target.value + '%';
+      fxState.room = e.target.value * 0.01;
+      applyDrumsFx();
+    };
+    document.getElementById('dCrsS').oninput = e => {
+      document.getElementById('dCrsV').textContent = e.target.value + '%';
+      fxState.crush = e.target.value * 0.01;
+      applyDrumsFx();
+    };
+    document.getElementById('dPanS').oninput = e => {
+      document.getElementById('dPanV').textContent = e.target.value + '%';
+      fxState.spread = e.target.value * 0.01;
+    };
 
     const updSlotUI = () => {
       document.getElementById('dSlotDisp').textContent = String(curSlot + 1).padStart(2, '0');
@@ -225,6 +433,7 @@
       document.getElementById('dSlotName').textContent = `${NAMES[curSlot]} (${dur})`;
     };
 
+    // Хелпер вращения энкодеров
     const bindWheel = (elId, dialId, onStep) => {
       const el = document.getElementById(elId), dial = document.getElementById(dialId);
       let drag = false, lastA = 0, rot = 0, acc = 0;
@@ -270,13 +479,13 @@
     });
 
     bindWheel('dEnc4', 'dDial4', dir => {
-      window.setDrumsBpm(bpm + dir * 2, false);
+      window.setDrumsBpm(bpm + dir * 2);
     });
 
     document.getElementById('dPlay').onclick = toggleDrumsPlay;
     document.getElementById('dPrev').onclick = () => {
       if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
-      triggerSlot(curSlot, 0.95);
+      triggerSlot(curSlot, 0.95, 0);
     };
     document.getElementById('dGrRst').onclick = () => {
       mutateGranular(true);
@@ -335,14 +544,6 @@
       vKnob.style.transform = `rotate(${vol * 270 - 135}deg)`;
       if (dGain && ctx) dGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.015);
     });
-    window.addEventListener('touchmove', e => {
-      if (!vDrag || !e.touches[0]) return;
-      vol = Math.max(0, Math.min(1, vStart + (vY - e.touches[0].clientY) * 0.008));
-      vVal.textContent = Math.round(vol * 100) + '%';
-      vKnob.style.transform = `rotate(${vol * 270 - 135}deg)`;
-      if (dGain && ctx) dGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.015);
-    });
     window.addEventListener('mouseup', () => vDrag = false);
-    window.addEventListener('touchend', () => vDrag = false);
   };
 })();
