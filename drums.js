@@ -13,6 +13,11 @@
   let fxOn = false;
   let fxState = { drive: 0.25, filter: 0.5, room: 0.2, crush: 0, spread: 0.45 };
 
+  // PO-33 Punch-In FX state
+  let punchFx = null; // 'LOOP8', 'LOOP16', 'SCRATCH', 'HALF', 'DROP', 'REV'
+  let punchLatched = false;
+  let loopAnchorStep = 0;
+
   window.getDrumsBpm = () => bpm;
   window.setDrumsBpm = (val, silent = false) => {
     bpm = Math.max(40, Math.min(240, Math.round(val)));
@@ -78,7 +83,6 @@
     fxRoomWet.gain.setTargetAtTime(rm * 0.65, now, 0.015);
   }
 
-  // Инициализация аудио-узлов драм-машины
   window.initDrumsAudio = (audioCtx, limiterNode) => {
     if (ctx) return;
     ctx = audioCtx;
@@ -99,7 +103,6 @@
     fxLP.frequency.value = 18500;
     fxLP.Q.value = 1.4;
 
-    // Short Room Reverb (4 короткие линии задержки)
     const roomSend = ctx.createGain();
     roomSend.gain.value = 0.45;
     const roomMerge = ctx.createChannelMerger(2);
@@ -141,7 +144,6 @@
     mutatePattern();
   };
 
-  // Обрезка тишины в начале сэмпла
   function trimSilence(audioBuffer) {
     const sr = audioBuffer.sampleRate;
     const ch0 = audioBuffer.getChannelData(0);
@@ -164,7 +166,16 @@
     return trimmed;
   }
 
-  // Генерация 8 стартовых синтезированных сэмплов
+  function makeReversedBuffer(srcBuf) {
+    const rev = ctx.createBuffer(srcBuf.numberOfChannels, srcBuf.length, srcBuf.sampleRate);
+    for (let c = 0; c < srcBuf.numberOfChannels; c++) {
+      const s = srcBuf.getChannelData(c);
+      const d = rev.getChannelData(c);
+      for (let i = 0; i < srcBuf.length; i++) d[i] = s[srcBuf.length - 1 - i];
+    }
+    return rev;
+  }
+
   function generateDefaultBank() {
     const sr = ctx.sampleRate;
     for (let s = 0; s < SLOTS; s++) {
@@ -186,7 +197,6 @@
     }
   }
 
-  // Энкодер 2: Мутация ритмического паттерна (16 шагов)
   function mutatePattern() {
     const activeSlots = buf.map((b, i) => b ? i : -1).filter(i => i >= 0);
     if (!activeSlots.length) return;
@@ -198,7 +208,6 @@
     });
   }
 
-  // Энкодер 3: Гранулярное ломание сэмплов (2-3 микро-гранулы в пределах длины оригинала)
   function mutateGranular(reset = false) {
     for (let s = 0; s < SLOTS; s++) {
       if (reset || !buf[s]) {
@@ -218,7 +227,6 @@
     }
   }
 
-  // Расчет панорамы слота с учетом Stereo Spread (слоты 01 и 08 всегда в центре)
   function calcSlotPan(slotIdx, panJitter = 0) {
     if (slotIdx === 0 || slotIdx === 7) return 0;
     const spread = fxState.spread;
@@ -226,19 +234,33 @@
     return Math.max(-0.95, Math.min(0.95, raw));
   }
 
-  // Воспроизведение сэмпла (целого или гранулированного)
-  function triggerSlot(slotIdx, vel = 1.0, panJitter = 0) {
+  function triggerSlot(slotIdx, vel = 1.0, panJitter = 0, stepNum = 0) {
     if (!ctx || !buf[slotIdx]) return;
     const now = ctx.currentTime;
-    const sample = buf[slotIdx];
+    const rawSample = buf[slotIdx];
+    const isRev = punchFx === 'REV';
+    const sample = isRev ? makeReversedBuffer(rawSample) : rawSample;
     const rule = grainRules[slotIdx];
     const basePan = calcSlotPan(slotIdx, panJitter);
+
+    // Модификаторы скорости/питча от PO-33 Punch-In FX
+    let rateMult = 1.0;
+    let scratchDrop = false;
+    if (punchFx === 'HALF') rateMult = 0.55;
+    else if (punchFx === 'SCRATCH') {
+      rateMult = 1.25 - (stepNum % 4) * 0.22;
+      scratchDrop = true;
+    }
 
     if (!rule || !rule.active) {
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
       const pan = ctx.createStereoPanner();
       src.buffer = sample;
+      src.playbackRate.setValueAtTime(rateMult, now);
+      if (scratchDrop) {
+        src.playbackRate.exponentialRampToValueAtTime(0.28, now + Math.min(0.25, sample.duration));
+      }
       g.gain.value = vel;
       pan.pan.value = basePan;
       src.connect(g);
@@ -252,7 +274,11 @@
         const g = ctx.createGain();
         const pan = ctx.createStereoPanner();
         src.buffer = sample;
-        src.playbackRate.value = sl.rate;
+        const r = sl.rate * rateMult;
+        src.playbackRate.setValueAtTime(r, cursor);
+        if (scratchDrop) {
+          src.playbackRate.exponentialRampToValueAtTime(Math.max(0.2, r * 0.35), cursor + sl.dur);
+        }
         const slicePan = (slotIdx === 0 || slotIdx === 7)
           ? sl.pan * 0.25 * fxState.spread
           : Math.max(-0.95, Math.min(0.95, basePan * 0.5 + sl.pan * fxState.spread));
@@ -267,13 +293,13 @@
         src.connect(g);
         g.connect(pan);
         pan.connect(fxIn);
-        src.start(cursor, Math.min(sl.offset, Math.max(0, sample.duration - 0.02)), playLen * sl.rate);
+        src.start(cursor, Math.min(sl.offset, Math.max(0, sample.duration - 0.02)), playLen * r);
         cursor += playLen;
       });
     }
   }
 
-  // Секвенсор
+  // Секвенсор с поддержкой PO-33 Punch-In FX
   function toggleDrumsPlay() {
     if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
     isPlaying = !isPlaying;
@@ -286,12 +312,39 @@
       step = 0;
       const tick = () => {
         if (!isPlaying) return;
-        const ev = pattern[step];
-        if (ev) triggerSlot(ev.slot, ev.vel, ev.panJitter || 0);
+
+        let playStep = step;
+        let stepIntervalMs = (60 / bpm / 4) * 1000;
+        let skipHit = false;
+
+        if (punchFx === 'LOOP8') {
+          playStep = loopAnchorStep + (step % 2);
+        } else if (punchFx === 'LOOP16') {
+          playStep = loopAnchorStep;
+          stepIntervalMs *= 0.5;
+        } else if (punchFx === 'HALF') {
+          stepIntervalMs *= 1.65;
+        } else if (punchFx === 'DROP') {
+          skipHit = (step % 4 === 1 || step % 4 === 3 || Math.random() < 0.38);
+        } else if (punchFx === 'SCRATCH') {
+          playStep = (loopAnchorStep + ((step % 2 === 0) ? 0 : 15)) % 16;
+          stepIntervalMs *= 0.75;
+        }
+
+        const ev = pattern[playStep % 16];
+        if (ev && !skipHit) {
+          triggerSlot(ev.slot, ev.vel, ev.panJitter || 0, step);
+        }
+
         const led = document.getElementById('dStep');
-        if (led) led.textContent = `STEP ${String(step + 1).padStart(2, '0')}/16`;
+        if (led) {
+          led.textContent = punchFx
+            ? `FX:${punchFx}`
+            : `STEP ${String((playStep % 16) + 1).padStart(2, '0')}/16`;
+        }
+
         step = (step + 1) % 16;
-        timer = setTimeout(tick, (60 / bpm / 4) * 1000);
+        timer = setTimeout(tick, stepIntervalMs);
       };
       tick();
     } else {
@@ -299,7 +352,6 @@
     }
   }
 
-  // Построение UI драм-машины внутри контейнера #drumView
   window.mountDrumsUI = () => {
     const root = document.getElementById('drumView');
     if (!root) return;
@@ -315,38 +367,53 @@
         </div>
       </div>
 
-      <div style="border:1px solid var(--line);background:var(--panel);padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px">
+      <div style="border:1px solid var(--line);background:var(--panel);padding:9px;display:flex;flex-direction:column;align-items:center;gap:7px">
         <div style="display:flex;align-items:center;gap:14px">
           <button class="pb" id="dPrev" title="Прослушать сэмпл">▶</button>
-          <div style="border:1px solid var(--fg);padding:5px 14px;text-align:center;min-width:96px">
-            <div style="font-size:16px;letter-spacing:2px" id="dSlotDisp">01</div>
+          <div style="border:1px solid var(--fg);padding:4px 14px;text-align:center;min-width:96px">
+            <div style="font-size:15px;letter-spacing:2px" id="dSlotDisp">01</div>
             <div style="font-size:8px;color:var(--dim)" id="dSlotName">KICK (0.45с)</div>
           </div>
           <button class="pb" id="dRec" title="Запись с микрофона 2с">●</button>
         </div>
-        <div class="enc" id="dEnc1" style="width:90px;height:90px"><div class="dial" id="dDial1" style="width:68px;height:68px"><div class="mark"></div></div></div>
+        <div class="enc" id="dEnc1" style="width:82px;height:82px"><div class="dial" id="dDial1" style="width:62px;height:62px"><div class="mark"></div></div></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="hint">Энкодер 1: Выбор слота</span>
-          <label class="wb" style="height:22px;font-size:9px" for="dFin">[FILE]</label>
+          <label class="wb" style="height:20px;font-size:9px" for="dFin">[FILE]</label>
           <input type="file" id="dFin" accept="audio/*" style="display:none">
         </div>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center">
-        <div class="kcol" style="border:1px solid var(--line);padding:7px">
-          <div class="enc" id="dEnc2" style="width:70px;height:70px"><div class="dial" id="dDial2" style="width:50px;height:50px"><div class="mark"></div></div></div>
+        <div class="kcol" style="border:1px solid var(--line);padding:6px">
+          <div class="enc" id="dEnc2" style="width:64px;height:64px"><div class="dial" id="dDial2" style="width:46px;height:46px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Ритм-паттерн</div>
         </div>
 
-        <div class="kcol" style="border:1px solid var(--line);padding:7px">
-          <div style="border:1px solid var(--hi);padding:2px 8px;font-size:12px;margin-bottom:4px" id="dBpmDisp">${bpm}</div>
-          <div class="enc" id="dEnc4" style="width:58px;height:58px"><div class="dial" id="dDial4" style="width:40px;height:40px"><div class="mark"></div></div></div>
-          <div class="hint" style="margin-top:4px">BPM</div>
+        <div class="kcol" style="border:1px solid var(--line);padding:6px">
+          <div style="border:1px solid var(--hi);padding:1px 8px;font-size:11px;margin-bottom:3px" id="dBpmDisp">${bpm}</div>
+          <div class="enc" id="dEnc4" style="width:52px;height:52px"><div class="dial" id="dDial4" style="width:36px;height:36px"><div class="mark"></div></div></div>
+          <div class="hint" style="margin-top:3px">BPM</div>
         </div>
 
-        <div class="kcol" style="border:1px solid var(--line);padding:7px">
-          <div class="enc" id="dEnc3" style="width:70px;height:70px"><div class="dial" id="dDial3" style="width:50px;height:50px"><div class="mark"></div></div></div>
+        <div class="kcol" style="border:1px solid var(--line);padding:6px">
+          <div class="enc" id="dEnc3" style="width:64px;height:64px"><div class="dial" id="dDial3" style="width:46px;height:46px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Грануляция</div>
+        </div>
+      </div>
+
+      <div class="sgrp" style="padding:6px">
+        <div class="sttl" style="display:flex;justify-content:space-between;align-items:center;padding:0 2px">
+          <span>PUNCH-IN FX (PO-33)</span>
+          <span id="dPunchHint" style="font-size:7px;color:var(--dim)">УДЕРЖАНИЕ / 2×КЛИК=LOCK</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">
+          <button class="sbtn d-pfx" data-fx="LOOP8">LOOP 1/8</button>
+          <button class="sbtn d-pfx" data-fx="LOOP16">ROLL 1/16</button>
+          <button class="sbtn d-pfx" data-fx="SCRATCH">SCRATCH</button>
+          <button class="sbtn d-pfx" data-fx="HALF">HALF-TIME</button>
+          <button class="sbtn d-pfx" data-fx="DROP">DROP-OUT</button>
+          <button class="sbtn d-pfx" data-fx="REV">REVERSE</button>
         </div>
       </div>
 
@@ -370,6 +437,50 @@
         <div class="tcell"><div class="tlbl">Сброс гранул</div><div class="tval" id="dGrRst" style="cursor:pointer;text-decoration:underline">СБРОСИТЬ</div></div>
       </div>
     `;
+
+    // Привязка PO-33 Punch-In FX кнопок (Momentary Hold + Double Click Latch)
+    const pfxBtns = Array.from(root.querySelectorAll('.d-pfx'));
+    const syncPunchUI = () => {
+      pfxBtns.forEach(b => b.classList.toggle('on', punchFx === b.dataset.fx));
+      const hint = document.getElementById('dPunchHint');
+      if (hint) {
+        hint.textContent = punchLatched && punchFx ? `LOCKED: ${punchFx}` : 'УДЕРЖАНИЕ / 2×КЛИК=LOCK';
+        hint.style.color = punchLatched && punchFx ? 'var(--fg)' : 'var(--dim)';
+      }
+    };
+
+    const engagePunch = (fxName, latch = false) => {
+      if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
+      if (punchFx !== fxName) {
+        loopAnchorStep = (step + 15) % 16;
+      }
+      punchFx = fxName;
+      punchLatched = latch;
+      syncPunchUI();
+    };
+
+    const releasePunch = () => {
+      if (punchLatched) return;
+      punchFx = null;
+      syncPunchUI();
+    };
+
+    pfxBtns.forEach(btn => {
+      const fx = btn.dataset.fx;
+      btn.onmousedown = () => engagePunch(fx, false);
+      btn.ontouchstart = e => { e.preventDefault(); engagePunch(fx, false); };
+      btn.ondblclick = () => {
+        if (punchLatched && punchFx === fx) {
+          punchLatched = false;
+          punchFx = null;
+        } else {
+          engagePunch(fx, true);
+        }
+        syncPunchUI();
+      };
+    });
+    window.addEventListener('mouseup', releasePunch);
+    window.addEventListener('touchend', releasePunch);
 
     // Сворачивание и активация панели DRUMS // FX & PAN
     let fxOpen = false;
@@ -433,7 +544,6 @@
       document.getElementById('dSlotName').textContent = `${NAMES[curSlot]} (${dur})`;
     };
 
-    // Хелпер вращения энкодеров
     const bindWheel = (elId, dialId, onStep) => {
       const el = document.getElementById(elId), dial = document.getElementById(dialId);
       let drag = false, lastA = 0, rot = 0, acc = 0;
@@ -485,7 +595,7 @@
     document.getElementById('dPlay').onclick = toggleDrumsPlay;
     document.getElementById('dPrev').onclick = () => {
       if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
-      triggerSlot(curSlot, 0.95, 0);
+      triggerSlot(curSlot, 0.95, 0, 0);
     };
     document.getElementById('dGrRst').onclick = () => {
       mutateGranular(true);
