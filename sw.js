@@ -1,5 +1,5 @@
-const CACHE = 'shining-v3';
-const ASSETS = ['./', './index.html', './manifest.json', './default.mp3'];
+const CACHE = 'shining-v6';
+const ASSETS = ['./', './index.html', './drums.js', './synth-ext.js', './manifest.json', './default.mp3'];
 
 self.addEventListener('install', e => {
   e.waitUntil(

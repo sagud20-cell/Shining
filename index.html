@@ -13,188 +13,211 @@
 :root{--bg:#050505;--panel:#0a0a0a;--fg:#f0f0f0;--dim:#666;--line:#2a2a2a;--hi:#888}
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.2 "Courier New",Courier,monospace;display:flex;justify-content:center;min-height:100vh}
-.app{width:100%;max-width:440px;padding:14px;display:flex;flex-direction:column;gap:10px}
-.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px;gap:6px}
-h1{margin:0;font-size:16px;letter-spacing:4px;font-weight:400}
-.st{font-size:10px;color:var(--dim);margin-top:3px}
-.tc{display:flex;align-items:center;gap:6px}
-.vbox{height:38px;min-width:46px;border:1px solid var(--line);padding:3px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none;cursor:ns-resize}
-.vknob{width:16px;height:16px;border:1px solid var(--fg);border-radius:50%;position:relative}
+.app{width:100%;max-width:440px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.view{display:flex;flex-direction:column;gap:8px}
+.view.hide{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:7px;gap:6px}
+h1{margin:0;font-size:15px;letter-spacing:3px;font-weight:400}
+.st{font-size:9.5px;color:var(--dim);margin-top:2px}
+.tc{display:flex;align-items:center;gap:5px}
+.vbox{height:36px;min-width:42px;border:1px solid var(--line);padding:2px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none;cursor:ns-resize}
+.vknob{width:15px;height:15px;border:1px solid var(--fg);border-radius:50%;position:relative}
 .vknob::after{content:"";position:absolute;top:1.5px;left:50%;width:1.5px;height:4px;background:var(--fg);transform:translateX(-50%)}
 .vval{font-size:7.5px;color:var(--fg);letter-spacing:.5px}
-.wb,.pb{height:38px;border:1px solid var(--hi);background:0;color:var(--fg);font-family:"Courier New",Courier,monospace;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.wb{padding:0 10px;font-size:10px;letter-spacing:1px}
-.pb{width:38px;border-color:var(--fg);font-size:14px}
+.wb,.pb{height:36px;border:1px solid var(--hi);background:0;color:var(--fg);font-family:"Courier New",Courier,monospace;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.wb{padding:0 8px;font-size:9.5px;letter-spacing:1px}
+.pb{width:36px;border-color:var(--fg);font-size:13px}
 .wb.rec,.pb.on{background:var(--fg);color:var(--bg);font-weight:700}
-.stage{display:grid;grid-template-columns:148px 1fr;gap:8px;align-items:stretch}
-.kcol{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px}
-.enc{width:112px;height:112px;border:1px solid var(--hi);border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
-.enc::before{content:"";position:absolute;inset:7px;border:1px dashed var(--dim);border-radius:50%}
-.dial{width:86px;height:86px;border:1px solid var(--fg);border-radius:50%;position:relative}
-.mark{position:absolute;top:5px;left:50%;width:2px;height:14px;background:var(--fg);transform:translateX(-50%)}
-.hint{font-size:8px;color:var(--dim);text-transform:uppercase;text-align:center}
-.rcol{display:flex;flex-direction:column;justify-content:space-between;gap:6px}
-.scope{flex:1;border:1px solid var(--line);background:var(--panel);padding:7px 8px;display:flex;flex-direction:column;justify-content:space-between;gap:5px}
-.shead{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);text-transform:uppercase}
-#cv{width:100%;height:96px;display:block}
-.pbar{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--dim)}
-.pbar span.lit{color:var(--fg);font-weight:700}
-.ptrack{flex:1;height:8px;border:1px solid var(--line);position:relative}
-.pdot{position:absolute;top:1px;width:4px;height:4px;background:var(--fg);opacity:0}
-.knobs7{display:grid;grid-template-columns:repeat(6,1fr) 1.15fr;gap:4px}
-.mbox{border:1px solid var(--line);padding:5px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;touch-action:none;cursor:ns-resize}
+.stage{display:grid;grid-template-columns:138px 1fr;gap:8px;align-items:stretch}
+.kcol{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px}
+.enc{width:98px;height:98px;border:1px solid var(--hi);border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+.enc::before{content:"";position:absolute;inset:6px;border:1px dashed var(--dim);border-radius:50%}
+.dial{width:74px;height:74px;border:1px solid var(--fg);border-radius:50%;position:relative}
+.mark{position:absolute;top:4px;left:50%;width:2px;height:12px;background:var(--fg);transform:translateX(-50%)}
+.hint{font-size:7.5px;color:var(--dim);text-transform:uppercase;text-align:center}
+.minis{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.mbox{border:1px solid var(--line);padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;touch-action:none;cursor:ns-resize}
 .mknob{width:18px;height:18px;border:1px solid var(--fg);border-radius:50%;position:relative}
-.mknob::after{content:"";position:absolute;top:2px;left:50%;width:1.5px;height:4.5px;background:var(--fg);transform:translateX(-50%)}
+.mknob::after{content:"";position:absolute;top:2px;left:50%;width:1.5px;height:4px;background:var(--fg);transform:translateX(-50%)}
 .mmeta{text-align:center;font-size:7.5px}
-.mmeta span{display:block;color:var(--dim);font-size:6px;text-transform:uppercase;letter-spacing:-.2px}
-.evis{border:1px solid var(--line);background:var(--panel);padding:4px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
-#envCv{width:100%;height:18px;display:block}
-.elbl{font-size:6px;color:var(--dim);text-transform:uppercase;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mmeta span{display:block;color:var(--dim);font-size:6px;text-transform:uppercase}
+.rcol{display:flex;flex-direction:column;justify-content:space-between;gap:5px}
+.scope{border:1px solid var(--line);background:var(--panel);padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+.shead{display:flex;justify-content:space-between;font-size:8.5px;color:var(--dim);text-transform:uppercase}
+canvas#cv{width:100%;height:74px;display:block}
+.pbar{display:flex;align-items:center;gap:5px;font-size:8.5px;color:var(--dim)}
+.pbar span.lit{color:var(--fg);font-weight:700}
+.ptrack{flex:1;height:7px;border:1px solid var(--line);position:relative}
+.pdot{position:absolute;top:1px;width:4px;height:3px;background:var(--fg);opacity:0}
+.envrow{display:grid;grid-template-columns:repeat(3,44px) 1fr;gap:3px;align-items:stretch}
+.evis{border:1px solid var(--line);background:var(--panel);padding:3px 4px;display:flex;flex-direction:column;justify-content:space-between}
+.evhead{display:flex;justify-content:space-between;font-size:6.5px;color:var(--dim);text-transform:uppercase}
+.evhead span:last-child{color:var(--fg)}
+canvas#evCv{width:100%;height:22px;display:block}
 .tel{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line)}
-.tcell{padding:6px 4px;text-align:center;border-right:1px solid var(--line)}
+.tcell{padding:5px 4px;text-align:center;border-right:1px solid var(--line)}
 .tcell:last-child{border:0}
-.tlbl{font-size:8px;color:var(--dim);text-transform:uppercase}
-.tval{font-size:11px;margin-top:2px}
-.fx,.mem{border:1px solid var(--line);padding:9px 10px;display:flex;flex-direction:column;gap:7px}
-.mem{background:var(--panel);gap:8px}
-.mem.fold{gap:0}
-.mem.fold .mhead{border-bottom:0;padding-bottom:0}
-.mem.fold .mgrid{display:none}
-.frow{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:8px;font-size:10px}
+.tlbl{font-size:7.5px;color:var(--dim);text-transform:uppercase}
+.tval{font-size:10.5px;margin-top:2px}
+.fx,.mem{border:1px solid var(--line);padding:8px 9px;display:flex;flex-direction:column;gap:6px}
+.mem{background:var(--panel);gap:6px}
+.frow{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:8px;font-size:9.5px}
 .frow label{color:var(--dim);text-transform:uppercase}
 .frow span{text-align:right}
 input[type=range]{-webkit-appearance:none;width:100%;height:2px;background:var(--hi);outline:0}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:14px;background:var(--fg);border:1px solid var(--bg);cursor:pointer}
-.mhead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;gap:6px}
-.mtitle{font-size:10px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;gap:6px;flex:1;padding:2px 0}
-.mtitle .arr{font-size:8px;color:var(--dim);display:inline-block;transition:transform .15s}
-.mem.fold .mtitle .arr{transform:rotate(-90deg)}
-.mtog{border:1px solid var(--hi);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:9px;padding:3px 8px;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:13px;background:var(--fg);border:1px solid var(--bg);cursor:pointer}
+.mhead{display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:1px 0}
+.mhead.open{border-bottom:1px solid var(--line);padding-bottom:6px}
+.mtitle{font-size:9.5px;letter-spacing:1.5px;display:flex;align-items:center;gap:6px}
+.marr{font-size:8px;color:var(--dim);transition:transform .15s;display:inline-block}
+.mhead:not(.open) .marr{transform:rotate(-90deg)}
+.mtog{border:1px solid var(--hi);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:8.5px;padding:2px 7px;cursor:pointer}
 .mtog.on{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:700}
-.mgrid{display:flex;flex-direction:column;gap:6px}
+.mgrid{display:flex;flex-direction:column;gap:5px}
+.mgrid.fold{display:none}
 .mgrid.off{opacity:.35;pointer-events:none}
-.csub{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px}
-.cseg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
-.cbtn{border:1px solid var(--line);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:8px;padding:4px 2px;text-transform:uppercase;cursor:pointer}
-.cbtn.on{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:700}
-.acts{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px}
-.btn{border:1px solid var(--hi);background:0;color:var(--fg);font-family:"Courier New",Courier,monospace;font-size:10px;padding:9px 6px;text-transform:uppercase;letter-spacing:1px;cursor:pointer;text-align:center}
+.subrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+.subgrp{border:1px solid var(--line);padding:4px}
+.subttl{font-size:7px;color:var(--dim);text-transform:uppercase;text-align:center;margin-bottom:3px;letter-spacing:.5px}
+.subbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.subbtn{border:1px solid var(--line);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:7.5px;padding:3px 2px;text-transform:uppercase;cursor:pointer}
+.subbtn.on{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:700}
+.acts{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:6px}
+.btn{border:1px solid var(--hi);background:0;color:var(--fg);font-family:"Courier New",Courier,monospace;font-size:9.5px;padding:8px 5px;text-transform:uppercase;letter-spacing:1px;cursor:pointer;text-align:center}
 .btn:active,.btn.rec{background:var(--fg);color:var(--bg)}
 .btn.pri{border-color:var(--fg)}
-.togs{display:flex;flex-direction:column;gap:8px}
-.sgrp{border:1px solid var(--line);padding:6px}
-.sttl{font-family:"Courier New",Courier,monospace;font-size:8px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;text-align:center}
-.sbtns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.qbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-.sbtn{border:1px solid var(--line);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:9px;padding:6px 4px;text-transform:uppercase;cursor:pointer}
+.togs{display:grid;grid-template-columns:1fr 1.45fr;gap:6px}
+.sgrp{border:1px solid var(--line);padding:5px}
+.sttl{font-family:"Courier New",Courier,monospace;font-size:7.5px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;text-align:center}
+.sbtns{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.qbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.sbtn{border:1px solid var(--line);background:0;color:var(--dim);font-family:"Courier New",Courier,monospace;font-size:8px;padding:5px 2px;text-transform:uppercase;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbtn.on{border-color:var(--fg);background:var(--fg);color:var(--bg);font-weight:700}
 input[type=file]{display:none}
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="top">
-    <div><h1>SHINING</h1><div class="st" id="st">default.mp3 (4,0 с) • без отмены</div></div>
-    <div class="tc">
-      <div class="vbox" id="volB" title="Громкость (двойной клик = 85%)"><div class="vknob" id="volK"></div><div class="vval" id="volV">85%</div></div>
-      <button class="wb" id="wav">[WAV]</button>
-      <button class="pb" id="play">▶</button>
-    </div>
-  </div>
-  <div class="stage">
-    <div class="kcol">
-      <div class="enc" id="enc"><div class="dial" id="dial"><div class="mark"></div></div></div>
-      <div class="hint">Поворот = новый луп</div>
-    </div>
-    <div class="rcol">
-      <div class="scope">
-        <div class="shead"><span>Буфер петли</span><span>4.0 с</span></div>
-        <canvas id="cv"></canvas>
-        <div class="pbar"><span id="pL">Л</span><div class="ptrack" id="ptrk"><div class="pdot" id="d0"></div><div class="pdot" id="d1"></div><div class="pdot" id="d2"></div><div class="pdot" id="d3"></div><div class="pdot" id="d4"></div><div class="pdot" id="d5"></div></div><span id="pR">П</span></div>
+<div class="app" id="appRoot">
+  <div class="view" id="synthView">
+    <div class="top">
+      <div><h1>SHINING</h1><div class="st" id="st">default.mp3 (4,0 с)</div></div>
+      <div class="tc">
+        <div class="vbox" id="volB" title="Громкость (двойной клик = 85%)"><div class="vknob" id="volK"></div><div class="vval" id="volV">85%</div></div>
+        <button class="wb" id="wav">[WAV]</button>
+        <button class="pb" id="play">▶</button>
+        <button class="wb" id="toDrums" title="Драм-машина">DRUMS ›</button>
       </div>
     </div>
-  </div>
-  <div class="knobs7">
-    <div class="mbox" id="spdB" title="Скорость"><div class="mknob" id="spdK"></div><div class="mmeta"><span>Скорость</span><strong id="spdV">1.00×</strong></div></div>
-    <div class="mbox" id="sizB" title="Длина гранулы"><div class="mknob" id="sizK"></div><div class="mmeta"><span>Длина</span><strong id="sizV">1.00×</strong></div></div>
-    <div class="mbox" id="gapB" title="Интервал"><div class="mknob" id="gapK"></div><div class="mmeta"><span>Интервал</span><strong id="gapV">1.00×</strong></div></div>
-    <div class="mbox" id="revB" title="Вероятность реверса"><div class="mknob" id="revK"></div><div class="mmeta"><span>Реверс</span><strong id="revV">40%</strong></div></div>
-    <div class="mbox" id="eaB" title="Атака гранулы"><div class="mknob" id="eaK"></div><div class="mmeta"><span>Атака</span><strong id="eaV">50%</strong></div></div>
-    <div class="mbox" id="erB" title="Спад гранулы"><div class="mknob" id="erK"></div><div class="mmeta"><span>Спад</span><strong id="erV">55%</strong></div></div>
-    <div class="evis"><canvas id="envCv"></canvas><div class="elbl" id="eMode">Облако</div></div>
-  </div>
-  <div class="tel">
-    <div class="tcell"><div class="tlbl">Высота тона</div><div class="tval" id="tP">1.00 ×</div></div>
-    <div class="tcell"><div class="tlbl">Срез фильтра</div><div class="tval" id="tF">2,3 тыс. Гц</div></div>
-    <div class="tcell"><div class="tlbl">Панорама</div><div class="tval" id="tA">Центр</div></div>
-  </div>
-  <div class="fx">
-    <div class="frow"><label>Реверберация</label><input type="range" id="rS" min="0" max="100" value="55"><span id="rV">55%</span></div>
-    <div class="frow"><label>Дилей</label><input type="range" id="dS" min="0" max="100" value="44"><span id="dV">44%</span></div>
-    <div class="frow"><label>Фильтр петли</label><input type="range" id="fS" min="0" max="100" value="75"><span id="fV">75%</span></div>
-  </div>
-  <div class="mem fold" id="cBox">
-    <div class="mhead"><span class="mtitle" data-fold="cBox"><span class="arr">▼</span>LOST // BITCRASHER</span><button class="mtog" id="cT">BYPASS</button></div>
-    <div class="mgrid off" id="cG">
-      <div class="frow"><label>Crush Mix</label><input type="range" id="cmS" min="0" max="100" value="100"><span id="cmV">100%</span></div>
-      <div class="frow"><label>Bit Depth</label><input type="range" id="cbS" min="10" max="160" value="80"><span id="cbV">8.0b</span></div>
-      <div class="frow"><label>Downsample</label><input type="range" id="crS" min="1" max="48" value="6"><span id="crV">6×</span></div>
-      <div class="frow"><label>Jitter / Drift</label><input type="range" id="cjS" min="0" max="100" value="25"><span id="cjV">25%</span></div>
-      <div class="csub">
-        <div class="cseg" id="cMode">
-          <button class="cbtn on" data-cm="0">MID</button>
-          <button class="cbtn" data-cm="1">FLOOR</button>
-          <button class="cbtn" data-cm="2">FOLD</button>
+    <div class="stage">
+      <div class="kcol">
+        <div class="enc" id="enc"><div class="dial" id="dial"><div class="mark"></div></div></div>
+        <div class="hint">Поворот = новый луп</div>
+        <div class="minis">
+          <div class="mbox" id="spdB"><div class="mknob" id="spdK"></div><div class="mmeta"><span>Скорость</span><strong id="spdV">1.00×</strong></div></div>
+          <div class="mbox" id="sizB"><div class="mknob" id="sizK"></div><div class="mmeta"><span>Длина</span><strong id="sizV">1.00×</strong></div></div>
+          <div class="mbox" id="gapB"><div class="mknob" id="gapK"></div><div class="mmeta"><span>Интервал</span><strong id="gapV">1.00×</strong></div></div>
         </div>
-        <div class="cseg" id="cSmooth">
-          <button class="cbtn on" data-cs="0">RAW</button>
-          <button class="cbtn" data-cs="1">WARM</button>
-          <button class="cbtn" data-cs="2">DARK</button>
+      </div>
+      <div class="rcol">
+        <div class="scope">
+          <div class="shead"><span>Буфер петли</span><span>4.0 с</span></div>
+          <canvas id="cv"></canvas>
+          <div class="pbar"><span id="pL">Л</span><div class="ptrack" id="ptrk"><div class="pdot" id="d0"></div><div class="pdot" id="d1"></div><div class="pdot" id="d2"></div><div class="pdot" id="d3"></div><div class="pdot" id="d4"></div><div class="pdot" id="d5"></div></div><span id="pR">П</span></div>
+        </div>
+        <div class="envrow">
+          <div class="mbox" id="revB" title="Вероятность реверса (двойной клик = 40%)"><div class="mknob" id="revK"></div><div class="mmeta"><span>Реверс</span><strong id="revV">40%</strong></div></div>
+          <div class="mbox" id="attB" title="Атака гранулы (двойной клик = 38%)"><div class="mknob" id="attK"></div><div class="mmeta"><span>Атака</span><strong id="attV">38%</strong></div></div>
+          <div class="mbox" id="relB" title="Спад гранулы (двойной клик = 42%)"><div class="mknob" id="relK"></div><div class="mmeta"><span>Спад</span><strong id="relV">42%</strong></div></div>
+          <div class="evis">
+            <div class="evhead"><span>Окно</span><span id="envType">Облако</span></div>
+            <canvas id="evCv"></canvas>
+          </div>
         </div>
       </div>
     </div>
-  </div>
-  <div class="mem fold" id="mBox">
-    <div class="mhead"><span class="mtitle" data-fold="mBox"><span class="arr">▼</span>MEMENTO // TAPE</span><button class="mtog" id="mT">BYPASS</button></div>
-    <div class="mgrid off" id="mG">
-      <div class="frow"><label>Wow &amp; Flutter</label><input type="range" id="wS" min="0" max="100" value="35"><span id="wV">35%</span></div>
-      <div class="frow"><label>Tape Saturate</label><input type="range" id="sS" min="0" max="100" value="0"><span id="sV">0%</span></div>
-      <div class="frow"><label>Noise / Crinkle</label><input type="range" id="nS" min="0" max="100" value="25"><span id="nV">25%</span></div>
-      <div class="frow"><label>Model Filter</label><input type="range" id="mS" min="0" max="100" value="55"><span id="mV">55%</span></div>
+    <div class="tel">
+      <div class="tcell"><div class="tlbl">Высота тона</div><div class="tval" id="tP">1.00 ×</div></div>
+      <div class="tcell"><div class="tlbl">Срез фильтра</div><div class="tval" id="tF">2,3 тыс. Гц</div></div>
+      <div class="tcell"><div class="tlbl">Панорама</div><div class="tval" id="tA">Центр</div></div>
+    </div>
+    <div class="fx">
+      <div class="frow"><label>Реверберация</label><input type="range" id="rS" min="0" max="100" value="55"><span id="rV">55%</span></div>
+      <div class="frow"><label>Дилей</label><input type="range" id="dS" min="0" max="100" value="44"><span id="dV">44%</span></div>
+      <div class="frow"><label>Фильтр петли</label><input type="range" id="fS" min="0" max="100" value="75"><span id="fV">75%</span></div>
+    </div>
+    <div class="mem">
+      <div class="mhead" id="cHead"><span class="mtitle"><span class="marr">▼</span>LOST // BITCRASHER</span><button class="mtog" id="cT">BYPASS</button></div>
+      <div class="mgrid off fold" id="cG">
+        <div class="frow"><label>Crush Mix</label><input type="range" id="cmS" min="0" max="100" value="100"><span id="cmV">100%</span></div>
+        <div class="frow"><label>Bit Depth</label><input type="range" id="cbS" min="10" max="160" value="60"><span id="cbV">6.0b</span></div>
+        <div class="frow"><label>Downsample</label><input type="range" id="cdS" min="1" max="48" value="8"><span id="cdV">8×</span></div>
+        <div class="frow"><label>Jitter / Drift</label><input type="range" id="cjS" min="0" max="100" value="15"><span id="cjV">15%</span></div>
+        <div class="subrow">
+          <div class="subgrp">
+            <div class="subttl">Квантование</div>
+            <div class="subbtns">
+              <button class="subbtn on" data-cmode="MID">MID</button>
+              <button class="subbtn" data-cmode="FLOOR">FLOOR</button>
+              <button class="subbtn" data-cmode="FOLD">FOLD</button>
+            </div>
+          </div>
+          <div class="subgrp">
+            <div class="subttl">Сглаживание</div>
+            <div class="subbtns">
+              <button class="subbtn" data-cflt="RAW">RAW</button>
+              <button class="subbtn on" data-cflt="WARM">WARM</button>
+              <button class="subbtn" data-cflt="DARK">DARK</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mem">
+      <div class="mhead" id="mHead"><span class="mtitle"><span class="marr">▼</span>MEMENTO // TAPE</span><button class="mtog" id="mT">BYPASS</button></div>
+      <div class="mgrid off fold" id="mG">
+        <div class="frow"><label>Wow &amp; Flutter</label><input type="range" id="wS" min="0" max="100" value="35"><span id="wV">35%</span></div>
+        <div class="frow"><label>Tape Saturate</label><input type="range" id="sS" min="0" max="100" value="0"><span id="sV">0%</span></div>
+        <div class="frow"><label>Noise / Crinkle</label><input type="range" id="nS" min="0" max="100" value="25"><span id="nV">25%</span></div>
+        <div class="frow"><label>Model Filter</label><input type="range" id="mS" min="0" max="100" value="55"><span id="mV">55%</span></div>
+      </div>
+    </div>
+    <div class="acts">
+      <button class="btn" id="mic">Микрофон</button>
+      <label class="btn" for="fin">Файл</label><input type="file" id="fin" accept="audio/*">
+      <button class="btn pri" id="rnd">Случайно</button>
+    </div>
+    <div class="togs">
+      <div class="sgrp"><div class="sttl">Режим петли</div><div class="sbtns"><button class="sbtn on" id="mTex">Текстура</button><button class="sbtn" id="mRhy">Ритм</button></div></div>
+      <div class="sgrp">
+        <div class="sttl">Строй высоты (Quantizer)</div>
+        <div class="qbtns">
+          <button class="sbtn on" data-scale="ROOT">Тоника</button>
+          <button class="sbtn" data-scale="FIFTH">Окт/Кв</button>
+          <button class="sbtn" data-scale="PENTA">Пентат.</button>
+          <button class="sbtn" data-scale="MINOR">Минор</button>
+          <button class="sbtn" data-scale="MAJOR">Мажор</button>
+          <button class="sbtn" data-scale="FREE">Своб.</button>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="acts">
-    <button class="btn" id="mic">Микрофон</button>
-    <label class="btn" for="fin">Файл</label><input type="file" id="fin" accept="audio/*">
-    <button class="btn pri" id="rnd">Случайно</button>
-  </div>
-  <div class="togs">
-    <div class="sgrp"><div class="sttl">Режим петли</div><div class="sbtns"><button class="sbtn on" id="mTex">Текстура</button><button class="sbtn" id="mRhy">Ритм</button></div></div>
-    <div class="sgrp"><div class="sttl">Строй высоты (Quantizer)</div><div class="qbtns">
-      <button class="sbtn on" data-sc="ROOT">Тоника</button>
-      <button class="sbtn" data-sc="FIFTH">Окт/Квинта</button>
-      <button class="sbtn" data-sc="PENTA">Пентатоника</button>
-      <button class="sbtn" data-sc="MINOR">Минор</button>
-      <button class="sbtn" data-sc="MAJOR">Мажор</button>
-      <button class="sbtn" data-sc="RAND">Свободный</button>
-    </div></div>
-  </div>
+  <div class="view hide" id="drumView"></div>
 </div>
+<script src="drums.js"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 (()=>{
 const BUF=4,N=6,$=id=>document.getElementById(id);
-let ctx,mst,gBus,lpf,revW,dlyW,sBuf,rBuf,wCache,on=0,rec=0,ld=0,mode='TEX',pmode='ROOT',vol=.85,spd=1,siz=1,gap=1,revP=.4,envA=.5,envR=.55,tid,raf;
+let ctx,mst,lim,lpf,revW,dlyW,sBuf,rBuf,wCache,on=0,rec=0,ld=0,mode='TEX',scale='ROOT',vol=.85,spd=1,siz=1,gap=1,revP=.4,attP=.38,relP=.42,tid,raf;
 let wDest,wRec,wChk=[],wOn=0,mOn=0,mWet,mDry,mWow,mFlt,mSat,mTrim,mNse,mLP,mHP,mSt={w:.35,s:0,n:.25,m:.55};
-let cOn=0,cNode,cLP,cDry,cWet,cSt={bits:8,rate:6,jit:.25,mix:1,qmode:0,smooth:0};
+let cOn=0,cDry,cWet,cNode,cLP,cSt={bits:6,ds:8,jit:.15,mix:1,mode:'MID',flt:'WARM'};
 
-const semi=s=>Math.pow(2,s/12);
 const SCALES={
-  ROOT:[-12,-12,0,0,0,12],
-  FIFTH:[-12,-5,0,0,7,12,19],
+  ROOT:[-12,0,0,12],
+  FIFTH:[-12,-5,0,7,12,19],
   PENTA:[-12,-9,-7,-5,-2,0,3,5,7,10,12],
-  MINOR:[-12,-9,-7,-5,-4,-2,0,2,3,5,7,8,10,12],
-  MAJOR:[-12,-8,-7,-5,-3,-1,0,2,4,5,7,9,11,12]
+  MINOR:[-12,-10,-9,-7,-5,-4,-2,0,2,3,5,7,8,10,12],
+  MAJOR:[-12,-10,-8,-7,-5,-3,-1,0,2,4,5,7,9,11,12]
 };
 
 const ls=Array.from({length:N},(_,i)=>({
@@ -202,31 +225,23 @@ const ls=Array.from({length:N},(_,i)=>({
   drift:.15+i*.04,ov:.45,det:(i-2.5)*4.5,next:0,aS:0,aD:0,cS:0,cD:1.5
 }));
 
-const cv=$('cv'),c2=cv.getContext('2d'),dots=[0,1,2,3,4,5].map(i=>$('d'+i));
-const ecv=$('envCv'),ec2=ecv.getContext('2d');
+const cv=$('cv'),c2=cv.getContext('2d'),evCv=$('evCv'),ev2=evCv.getContext('2d'),dots=[0,1,2,3,4,5].map(i=>$('d'+i));
 
 function drawEnv(){
-  const dpr=devicePixelRatio||1,w=ecv.width=(ecv.offsetWidth||52)*dpr,h=ecv.height=(ecv.offsetHeight||18)*dpr;
-  ec2.clearRect(0,0,w,h);
-  const a=envA*.48,r=envR*.48,s=Math.max(0,1-a-r);
-  const x1=2+a*(w-4),x2=2+(a+s)*(w-4);
-  ec2.fillStyle='rgba(240,240,240,.14)';
-  ec2.strokeStyle='#f0f0f0';
-  ec2.lineWidth=1.2*dpr;
-  ec2.beginPath();
-  ec2.moveTo(2,h-2);
-  ec2.lineTo(x1,3);
-  ec2.lineTo(x2,3);
-  ec2.lineTo(w-2,h-2);
-  ec2.closePath();
-  ec2.fill();
-  ec2.stroke();
-  let lbl='Облако';
-  if(envA<.14&&envR<.14)lbl='Пульс';
-  else if(envA<.16&&envR>=.25)lbl='Щипок';
-  else if(envA>=.55&&envR<.22)lbl='Свелл';
-  else if(envA>=.35&&envR>=.35)lbl='Окно';
-  $('eMode').textContent=lbl;
+  const w=evCv.width=evCv.offsetWidth*(devicePixelRatio||1)||80,h=evCv.height=evCv.offsetHeight*(devicePixelRatio||1)||22;
+  ev2.clearRect(0,0,w,h);
+  const pad=2,uw=w-pad*2,uh=h-pad*2;
+  const tot=attP+relP,sc=tot>1?1/tot:1;
+  const aW=attP*sc*uw,rW=relP*sc*uw,sW=Math.max(0,uw-aW-rW);
+  ev2.beginPath();
+  ev2.moveTo(pad,h-pad);
+  ev2.lineTo(pad+aW,pad);
+  ev2.lineTo(pad+aW+sW,pad);
+  ev2.lineTo(pad+aW+sW+rW,h-pad);
+  ev2.strokeStyle='#f0f0f0';ev2.lineWidth=1.5;ev2.stroke();
+  ev2.lineTo(pad,h-pad);ev2.fillStyle='rgba(240,240,240,.12)';ev2.fill();
+  const lbl=$('envType');
+  if(lbl)lbl.textContent=attP<.12&&relP<.2?'Пульс':attP<.15?'Щипок':attP>.45&&relP>.45?'Облако':attP>.45?'Свелл':'Окно';
 }
 
 function satCurve(a){
@@ -246,40 +261,6 @@ function noiseBuf(c){
   return b;
 }
 
-function makeCrusher(c){
-  const sp=c.createScriptProcessor(1024,2,2);
-  let ph0=0,ph1=0,h0=0,h1=0;
-  const q=(x,step,qm)=>{
-    if(qm===1)return Math.floor(x/step)*step;
-    if(qm===2){
-      let v=Math.round(x/step)*step;
-      if(v>1)v=2-v;else if(v<-1)v=-2-v;
-      return Math.max(-1,Math.min(1,v));
-    }
-    return Math.round(x/step)*step;
-  };
-  sp.onaudioprocess=e=>{
-    const i0=e.inputBuffer.getChannelData(0),i1=e.inputBuffer.getChannelData(1);
-    const o0=e.outputBuffer.getChannelData(0),o1=e.outputBuffer.getChannelData(1);
-    const len=i0.length;
-    if(!cOn||cSt.mix<=.001){
-      o0.set(i0);o1.set(i1);return;
-    }
-    const levels=Math.pow(2,cSt.bits),step=2/levels,sr=cSt.rate,jit=cSt.jit,qm=cSt.qmode,mix=cSt.mix,dry=1-mix;
-    for(let n=0;n<len;n++){
-      const j0=jit>0?1+(Math.random()-.5)*jit*1.4:1;
-      const j1=jit>0?1+(Math.random()-.5)*jit*1.4:1;
-      ph0+=j0;
-      if(ph0>=sr){ph0%=sr;h0=q(i0[n],step,qm);}
-      ph1+=j1;
-      if(ph1>=sr){ph1%=sr;h1=q(i1[n],step,qm);}
-      o0[n]=i0[n]*dry+h0*mix;
-      o1[n]=i1[n]*dry+h1*mix;
-    }
-  };
-  return sp;
-}
-
 function toWav(ab){
   const ch=ab.numberOfChannels,sr=ab.sampleRate,len=ab.length,bytes=len*ch*2,buf=new ArrayBuffer(44+bytes),v=new DataView(buf);
   const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
@@ -295,24 +276,51 @@ function toWav(ab){
   return new Blob([buf],{type:'audio/wav'});
 }
 
+function createCrusher(c){
+  const sp=c.createScriptProcessor(2048,2,2);
+  let phL=0,phR=0,hL=0,hR=0;
+  sp.onaudioprocess=e=>{
+    const iL=e.inputBuffer.getChannelData(0),iR=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):iL;
+    const oL=e.outputBuffer.getChannelData(0),oR=e.outputBuffer.getChannelData(1);
+    if(!cOn){oL.set(iL);oR.set(iR);return;}
+    const st=Math.pow(2,cSt.bits-1),inv=1/st,ds=cSt.ds,jt=cSt.jit,md=cSt.mode;
+    for(let i=0;i<iL.length;i++){
+      const j=jt>0?(Math.random()-.5)*jt*ds*1.4:0;
+      phL+=1;phR+=1;
+      if(phL>=Math.max(1,ds+j)){phL=0;hL=qtz(iL[i],st,inv,md);}
+      if(phR>=Math.max(1,ds-j)){phR=0;hR=qtz(iR[i],st,inv,md);}
+      oL[i]=hL;oR[i]=hR;
+    }
+  };
+  return sp;
+}
+
+function qtz(x,st,inv,md){
+  let v=Math.max(-1,Math.min(1,x));
+  if(md==='FOLD'){
+    v*=1.45;
+    while(v>1||v<-1)v=v>1?2-v:-2-v;
+  }
+  return md==='FLOOR'?Math.floor(v*st)*inv:Math.round(v*st)*inv;
+}
+
 function init(){
   if(!ctx){
     ctx=new(window.AudioContext||window.webkitAudioContext)();
-    gBus=ctx.createGain();
     lpf=ctx.createBiquadFilter();lpf.type='lowpass';lpf.frequency.value=4800;lpf.Q.value=1.2;
 
-    cNode=makeCrusher(ctx);
-    cLP=ctx.createBiquadFilter();cLP.type='lowpass';cLP.frequency.value=22000;cLP.Q.value=.85;
     cDry=ctx.createGain();cWet=ctx.createGain();cWet.gain.value=0;
-
-    gBus.connect(cDry);cDry.connect(lpf);
-    gBus.connect(cWet);cWet.connect(cNode);cNode.connect(cLP);cLP.connect(lpf);
+    cNode=createCrusher(ctx);
+    cLP=ctx.createBiquadFilter();cLP.type='lowpass';cLP.frequency.value=6500;cLP.Q.value=1.4;
+    const postCrush=ctx.createGain();
+    lpf.connect(cDry);lpf.connect(cNode);cNode.connect(cLP);cLP.connect(cWet);
+    cDry.connect(postCrush);cWet.connect(postCrush);
 
     const dry=ctx.createGain();dry.gain.value=.78;
     const dL=ctx.createDelay(2.5),dR=ctx.createDelay(2.5),fbL=ctx.createGain(),fbR=ctx.createGain(),dT=ctx.createBiquadFilter(),mrg=ctx.createChannelMerger(2);
     dL.delayTime.value=.53;dR.delayTime.value=.79;fbL.gain.value=fbR.gain.value=.46;dT.frequency.value=2200;
     dlyW=ctx.createGain();dlyW.gain.value=.44;
-    lpf.connect(dL);lpf.connect(dR);dL.connect(fbR);fbR.connect(dR);dR.connect(fbL);fbL.connect(dL);
+    postCrush.connect(dL);postCrush.connect(dR);dL.connect(fbR);fbR.connect(dR);dR.connect(fbL);fbL.connect(dL);
     dL.connect(mrg,0,0);dR.connect(mrg,0,1);mrg.connect(dT);dT.connect(dlyW);
 
     const rSnd=ctx.createGain(),rHp=ctx.createBiquadFilter(),rMrg=ctx.createChannelMerger(2);
@@ -323,10 +331,10 @@ function init(){
       c.delayTime.value=t;fb.gain.value=.74+i*.006;dp.frequency.value=2100;
       rSnd.connect(c);c.connect(dp);dp.connect(fb);fb.connect(c);dp.connect(rMrg,0,i%2);
     });
-    lpf.connect(rSnd);rMrg.connect(rHp);rHp.connect(revW);
+    postCrush.connect(rSnd);rMrg.connect(rHp);rHp.connect(revW);
 
     const pre=ctx.createGain();
-    lpf.connect(dry);dry.connect(pre);dlyW.connect(pre);revW.connect(pre);
+    postCrush.connect(dry);dry.connect(pre);dlyW.connect(pre);revW.connect(pre);
 
     mDry=ctx.createGain();mWet=ctx.createGain();mWet.gain.value=0;
     const td=ctx.createDelay(.1),wO=ctx.createOscillator(),fO=ctx.createOscillator();
@@ -342,21 +350,22 @@ function init(){
 
     pre.connect(mDry);pre.connect(td);td.connect(mSat);mNse.connect(mSat);mSat.connect(mTrim);mTrim.connect(mHP);mHP.connect(mLP);mLP.connect(mWet);
 
-    const lim=ctx.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=12;lim.ratio.value=12;lim.attack.value=.005;lim.release.value=.12;
+    lim=ctx.createDynamicsCompressor();lim.threshold.value=-6;lim.knee.value=12;lim.ratio.value=12;lim.attack.value=.005;lim.release.value=.12;
     mst=ctx.createGain();mst.gain.value=vol;wDest=ctx.createMediaStreamDestination();
     mDry.connect(lim);mWet.connect(lim);lim.connect(mst);mst.connect(ctx.destination);mst.connect(wDest);
     setFlt(75);applyCrush();applyMem();
+    if(window.initDrumsAudio)window.initDrumsAudio(ctx,lim);
   }
   if(ctx.state==='suspended')ctx.resume();
 }
 
+window.bootShiningAudio=init;
+
 function applyCrush(){
   if(!ctx)return;
-  const t=ctx.currentTime;
-  cDry.gain.setTargetAtTime(cOn?0:1,t,.015);
-  cWet.gain.setTargetAtTime(cOn?1:0,t,.015);
-  const hz=cSt.smooth===0?22000:cSt.smooth===1?5200:1650;
-  cLP.frequency.setTargetAtTime(hz,t,.02);
+  cDry.gain.setTargetAtTime(cOn?(1-cSt.mix):1,ctx.currentTime,.02);
+  cWet.gain.setTargetAtTime(cOn?cSt.mix:0,ctx.currentTime,.02);
+  cLP.frequency.value=cSt.flt==='RAW'?20000:cSt.flt==='WARM'?6500:2400;
 }
 
 function applyMem(){
@@ -379,7 +388,7 @@ function synthBuf(msg){
       o[i]=v;
     }
   }
-  loadBuf(b,msg||'Синт-петля (4,0 с) • без отмены');
+  loadBuf(b,msg||'Синт-петля (4,0 с)');
 }
 
 async function loadDef(){
@@ -389,11 +398,11 @@ async function loadDef(){
       const r=await fetch('./'+fn+'?v='+Date.now(),{cache:'no-store'});
       if(!r.ok)continue;
       const d=await ctx.decodeAudioData(await r.arrayBuffer());
-      ld=0;loadBuf(d,fn+' (4,0 с) • без отмены');
+      ld=0;loadBuf(d,fn+' (4,0 с)');
       return;
     }catch{}
   }
-  ld=0;synthBuf('Синт-петля (файл не найден/не декод.)');
+  ld=0;synthBuf('Синт-петля (4,0 с)');
 }
 
 function loadBuf(raw,lbl){
@@ -421,9 +430,10 @@ function cacheWave(){
 }
 
 function pickRate(){
-  if(pmode==='RAND')return .4+Math.random()*1.25;
-  const notes=SCALES[pmode]||SCALES.ROOT;
-  return semi(notes[Math.floor(Math.random()*notes.length)]);
+  if(scale==='FREE')return +(0.4+Math.random()*1.35).toFixed(3);
+  const arr=SCALES[scale]||SCALES.ROOT;
+  const semi=arr[Math.floor(Math.random()*arr.length)];
+  return Math.pow(2,semi/12);
 }
 
 function mutate(all){
@@ -431,7 +441,7 @@ function mutate(all){
     if(!all&&Math.random()>.65)return;
     l.rate=pickRate();
     l.rev=Math.random()<revP;l.pan=Math.random()*1.8-.9;
-    l.det=pmode==='RAND'?(Math.random()-.5)*22:(Math.random()-.5)*8;
+    l.det=(Math.random()-.5)*(scale==='FREE'?28:10);
     if(mode==='TEX'){
       l.dur=1.6+Math.random()*2;l.start=Math.random()*Math.max(.1,BUF-l.dur);
       l.drift=(Math.random()>.3?1:-1)*(.12+Math.random()*.25);l.ov=.38+Math.random()*.25;
@@ -447,19 +457,20 @@ function mutate(all){
 
 function trig(l){
   if(!ctx||!sBuf||!on)return;
-  l.rev=Math.random()<revP;
   const now=ctx.currentTime,er=Math.max(.15,l.rate*spd),sd=Math.max(.06,Math.min(BUF,l.dur*siz));
   l.start+=l.drift;
   const ms=Math.max(.05,BUF-sd);
   if(l.start>ms){l.start=ms;l.drift=-Math.abs(l.drift);}else if(l.start<0){l.start=0;l.drift=Math.abs(l.drift);}
+  l.rev=Math.random()<revP;
   const pd=Math.max(.05,sd/er),src=ctx.createBufferSource(),flt=ctx.createBiquadFilter(),env=ctx.createGain(),pan=ctx.createStereoPanner();
   src.buffer=l.rev?rBuf:sBuf;src.playbackRate.value=er;src.detune.value=l.det;
   flt.frequency.value=1800+Math.random()*4200;pan.pan.value=l.pan;
-  const att=Math.max(.003,pd*envA*.48),rel=Math.max(.004,pd*envR*.48),sus=Math.max(.002,pd-att-rel);
+  const tot=attP+relP,sc=tot>1?1/tot:1;
+  const att=Math.max(.004,pd*attP*sc),rel=Math.max(.008,pd*relP*sc),sus=Math.max(.002,pd-att-rel);
   const pk=.22*Math.min(1.25,Math.max(.7,Math.sqrt(gap/Math.sqrt(siz))));
   env.gain.setValueAtTime(.0001,now);env.gain.linearRampToValueAtTime(pk,now+att);
   env.gain.setValueAtTime(pk,now+att+sus);env.gain.exponentialRampToValueAtTime(.0001,now+att+sus+rel);
-  src.connect(flt);flt.connect(env);env.connect(pan);pan.connect(gBus);
+  src.connect(flt);flt.connect(env);env.connect(pan);pan.connect(lpf);
   const ss=Math.max(0,Math.min(l.start,BUF-.06));
   src.start(now,ss,sd+.03);
   l.cS=ss;l.cD=sd;l.aS=now;l.aD=pd;
@@ -508,7 +519,6 @@ function togPlay(){
 $('wav').onclick=()=>{
   init();
   if(!wOn){
-    if(!on)togPlay();
     wChk=[];wRec=new MediaRecorder(wDest.stream);
     wRec.ondataavailable=e=>{if(e.data.size)wChk.push(e.data);};
     wRec.onstop=async()=>{
@@ -567,32 +577,26 @@ const mRev=bindMini($('revB'),$('revK'),$('revV'),()=>revP,v=>{
 },.4,.008);
 mRev.k.style.transform=`rotate(${revP*270-135}deg)`;
 
-const m4=bindMini($('eaB'),$('eaK'),$('eaV'),()=>envA,v=>{
-  envA=Math.max(.01,Math.min(1,v));m4.v.textContent=Math.round(envA*100)+'%';
-  m4.k.style.transform=`rotate(${((envA-.01)/.99)*270-135}deg)`;
-  drawEnv();
-},.5,.008);
-m4.k.style.transform=`rotate(${((envA-.01)/.99)*270-135}deg)`;
-
-const m5=bindMini($('erB'),$('erK'),$('erV'),()=>envR,v=>{
-  envR=Math.max(.01,Math.min(1,v));m5.v.textContent=Math.round(envR*100)+'%';
-  m5.k.style.transform=`rotate(${((envR-.01)/.99)*270-135}deg)`;
-  drawEnv();
-},.55,.008);
-m5.k.style.transform=`rotate(${((envR-.01)/.99)*270-135}deg)`;
+const mAtt=bindMini($('attB'),$('attK'),$('attV'),()=>attP,v=>{
+  attP=Math.max(.01,Math.min(1,v));mAtt.v.textContent=Math.round(attP*100)+'%';
+  mAtt.k.style.transform=`rotate(${((attP-.01)/.99)*270-135}deg)`;drawEnv();
+},.38,.008);
+const mRel=bindMini($('relB'),$('relK'),$('relV'),()=>relP,v=>{
+  relP=Math.max(.01,Math.min(1,v));mRel.v.textContent=Math.round(relP*100)+'%';
+  mRel.k.style.transform=`rotate(${((relP-.01)/.99)*270-135}deg)`;drawEnv();
+},.42,.008);
 
 function setEnv(a,r){
-  envA=a;envR=r;
-  m4.v.textContent=Math.round(envA*100)+'%';
-  m4.k.style.transform=`rotate(${((envA-.01)/.99)*270-135}deg)`;
-  m5.v.textContent=Math.round(envR*100)+'%';
-  m5.k.style.transform=`rotate(${((envR-.01)/.99)*270-135}deg)`;
+  attP=a;relP=r;
+  mAtt.v.textContent=Math.round(attP*100)+'%';mAtt.k.style.transform=`rotate(${((attP-.01)/.99)*270-135}deg)`;
+  mRel.v.textContent=Math.round(relP*100)+'%';mRel.k.style.transform=`rotate(${((relP-.01)/.99)*270-135}deg)`;
   drawEnv();
 }
+setEnv(.38,.42);
 
-window.onmousemove=e=>{mEnc(e.clientX,e.clientY);m0.mv(e.clientY);m1.mv(e.clientY);m2.mv(e.clientY);m3.mv(e.clientY);mRev.mv(e.clientY);m4.mv(e.clientY);m5.mv(e.clientY)};
-window.ontouchmove=e=>{const t=e.touches[0];if(t){mEnc(t.clientX,t.clientY);m0.mv(t.clientY);m1.mv(t.clientY);m2.mv(t.clientY);m3.mv(t.clientY);mRev.mv(t.clientY);m4.mv(t.clientY);m5.mv(t.clientY)}};
-window.onmouseup=window.ontouchend=()=>{dEnc=0;m0.up();m1.up();m2.up();m3.up();mRev.up();m4.up();m5.up()};
+window.onmousemove=e=>{mEnc(e.clientX,e.clientY);m0.mv(e.clientY);m1.mv(e.clientY);m2.mv(e.clientY);m3.mv(e.clientY);mRev.mv(e.clientY);mAtt.mv(e.clientY);mRel.mv(e.clientY)};
+window.ontouchmove=e=>{const t=e.touches[0];if(t){mEnc(t.clientX,t.clientY);m0.mv(t.clientY);m1.mv(t.clientY);m2.mv(t.clientY);m3.mv(t.clientY);mRev.mv(t.clientY);mAtt.mv(t.clientY);mRel.mv(t.clientY)}};
+window.onmouseup=window.ontouchend=()=>{dEnc=0;m0.up();m1.up();m2.up();m3.up();mRev.up();mAtt.up();mRel.up()};
 
 function setFlt(v){
   const hz=Math.round(180*Math.pow(80,v/100));
@@ -603,38 +607,36 @@ $('rS').oninput=e=>{$('rV').textContent=e.target.value+'%';if(revW)revW.gain.val
 $('dS').oninput=e=>{$('dV').textContent=e.target.value+'%';if(dlyW)dlyW.gain.value=e.target.value*.01};
 $('fS').oninput=e=>{$('fV').textContent=e.target.value+'%';setFlt(+e.target.value)};
 
-document.querySelectorAll('[data-fold]').forEach(t=>t.onclick=()=>{
-  $(t.dataset.fold).classList.toggle('fold');
-});
+function bindFold(headId,gridId){
+  const h=$(headId),g=$(gridId);
+  h.onclick=e=>{if(e.target.classList.contains('mtog'))return;h.classList.toggle('open');g.classList.toggle('fold');};
+}
+bindFold('cHead','cG');
+bindFold('mHead','mG');
 
-$('cT').onclick=()=>{
-  init();cOn=!cOn;
-  $('cT').textContent=cOn?'ACTIVE':'BYPASS';
-  $('cT').classList.toggle('on',cOn);
-  $('cG').classList.toggle('off',!cOn);
-  if(cOn)$('cBox').classList.remove('fold');
+$('cT').onclick=e=>{
+  e.stopPropagation();init();cOn=!cOn;$('cT').textContent=cOn?'ACTIVE':'BYPASS';$('cT').classList.toggle('on',cOn);$('cG').classList.toggle('off',!cOn);
+  if(cOn){$('cHead').classList.add('open');$('cG').classList.remove('fold');}
   applyCrush();
 };
-$('cmS').oninput=e=>{const m=+e.target.value;cSt.mix=m*.01;$('cmV').textContent=m+'%'};
-$('cbS').oninput=e=>{const b=(+e.target.value)/10;cSt.bits=b;$('cbV').textContent=b.toFixed(1)+'b'};
-$('crS').oninput=e=>{const r=+e.target.value;cSt.rate=r;$('crV').textContent=r+'×'};
-$('cjS').oninput=e=>{const j=+e.target.value;cSt.jit=j*.01;$('cjV').textContent=j+'%'};
-document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{
-  cSt.qmode=+b.dataset.cm;
-  document.querySelectorAll('[data-cm]').forEach(x=>x.classList.toggle('on',x===b));
+$('cmS').oninput=e=>{$('cmV').textContent=e.target.value+'%';cSt.mix=e.target.value*.01;applyCrush()};
+$('cbS').oninput=e=>{cSt.bits=e.target.value*.1;$('cbV').textContent=cSt.bits.toFixed(1)+'b'};
+$('cdS').oninput=e=>{cSt.ds=+e.target.value;$('cdV').textContent=cSt.ds+'×'};
+$('cjS').oninput=e=>{$('cjV').textContent=e.target.value+'%';cSt.jit=e.target.value*.01};
+
+document.querySelectorAll('[data-cmode]').forEach(b=>b.onclick=()=>{
+  cSt.mode=b.dataset.cmode;
+  document.querySelectorAll('[data-cmode]').forEach(x=>x.classList.toggle('on',x===b));
 });
-document.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{
-  cSt.smooth=+b.dataset.cs;
-  document.querySelectorAll('[data-cs]').forEach(x=>x.classList.toggle('on',x===b));
+document.querySelectorAll('[data-cflt]').forEach(b=>b.onclick=()=>{
+  cSt.flt=b.dataset.cflt;
+  document.querySelectorAll('[data-cflt]').forEach(x=>x.classList.toggle('on',x===b));
   applyCrush();
 });
 
-$('mT').onclick=()=>{
-  init();mOn=!mOn;
-  $('mT').textContent=mOn?'ACTIVE':'BYPASS';
-  $('mT').classList.toggle('on',mOn);
-  $('mG').classList.toggle('off',!mOn);
-  if(mOn)$('mBox').classList.remove('fold');
+$('mT').onclick=e=>{
+  e.stopPropagation();init();mOn=!mOn;$('mT').textContent=mOn?'ACTIVE':'BYPASS';$('mT').classList.toggle('on',mOn);$('mG').classList.toggle('off',!mOn);
+  if(mOn){$('mHead').classList.add('open');$('mG').classList.remove('fold');}
   applyMem();
 };
 $('wS').oninput=e=>{$('wV').textContent=e.target.value+'%';mSt.w=e.target.value*.01;applyMem()};
@@ -648,21 +650,47 @@ $('mic').onclick=async()=>{
     const s=await navigator.mediaDevices.getUserMedia({audio:1}),mr=new MediaRecorder(s),ck=[];
     rec=1;$('mic').classList.add('rec');$('mic').textContent='Запись...';$('st').textContent='Запись микрофона (4,0 с)...';
     mr.ondataavailable=e=>{if(e.data.size)ck.push(e.data)};
-    mr.onstop=async()=>{s.getTracks().forEach(t=>t.stop());const d=await ctx.decodeAudioData(await new Blob(ck).arrayBuffer());rec=0;$('mic').classList.remove('rec');$('mic').textContent='Микрофон';loadBuf(d,'Микрофон (4,0 с) • без отмены')};
+    mr.onstop=async()=>{s.getTracks().forEach(t=>t.stop());const d=await ctx.decodeAudioData(await new Blob(ck).arrayBuffer());rec=0;$('mic').classList.remove('rec');$('mic').textContent='Микрофон';loadBuf(d,'Микрофон (4,0 с)')};
     mr.start();setTimeout(()=>{if(mr.state==='recording')mr.stop()},4050);
   }catch{alert('Нет доступа к микрофону');rec=0;$('mic').classList.remove('rec');$('mic').textContent='Микрофон'}
 };
 $('fin').onchange=async e=>{const f=e.target.files[0];if(!f)return;init();loadBuf(await ctx.decodeAudioData(await f.arrayBuffer()),f.name.slice(0,18)+' (4,0 с)')};
 $('rnd').onclick=()=>{init();if(!sBuf)loadDef();else mutate(1)};
 $('play').onclick=togPlay;
-$('mTex').onclick=()=>{mode='TEX';$('mTex').classList.add('on');$('mRhy').classList.remove('on');setEnv(.5,.55);mutate(1)};
-$('mRhy').onclick=()=>{mode='RHY';$('mRhy').classList.add('on');$('mTex').classList.remove('on');setEnv(.08,.22);mutate(1)};
-document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{
-  pmode=b.dataset.sc;
-  document.querySelectorAll('[data-sc]').forEach(x=>x.classList.toggle('on',x===b));
-  mutate(1);
+$('mTex').onclick=()=>{mode='TEX';$('mTex').classList.add('on');$('mRhy').classList.remove('on');setEnv(.38,.42);mutate(1)};
+$('mRhy').onclick=()=>{mode='RHY';$('mRhy').classList.add('on');$('mTex').classList.remove('on');setEnv(.04,.18);mutate(1)};
+
+document.querySelectorAll('[data-scale]').forEach(btn=>{
+  btn.onclick=()=>{
+    scale=btn.dataset.scale;
+    document.querySelectorAll('[data-scale]').forEach(b=>b.classList.toggle('on',b===btn));
+    mutate(1);
+  };
 });
-drawEnv();
+
+// Инициализация интерфейса драм-машины и переключение экранов (кнопки + свайп)
+if(window.mountDrumsUI)window.mountDrumsUI();
+const showView=v=>{
+  $('synthView').classList.toggle('hide',v!=='synth');
+  $('drumView').classList.toggle('hide',v!=='drums');
+};
+$('toDrums').onclick=()=>showView('drums');
+const backBtn=$('toSynth');
+if(backBtn)backBtn.onclick=()=>showView('synth');
+
+let swX=0,swY=0;
+$('appRoot').addEventListener('touchstart',e=>{
+  if(e.target.closest('.enc,.mbox,.vbox,input'))return;
+  swX=e.touches[0].clientX;swY=e.touches[0].clientY;
+},{passive:true});
+$('appRoot').addEventListener('touchend',e=>{
+  if(!swX)return;
+  const dx=e.changedTouches[0].clientX-swX,dy=e.changedTouches[0].clientY-swY;
+  swX=0;
+  if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.8){
+    showView(dx<0?'drums':'synth');
+  }
+},{passive:true});
 })();
 </script>
 </body>
