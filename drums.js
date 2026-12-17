@@ -7,7 +7,7 @@
   let buf = Array(SLOTS).fill(null);
   let curSlot = 0, bpm = 120, swing = 0, isPlaying = false, step = 0, timer = null, isRec = false;
   let pattern = [], grainRules = Array.from({ length: SLOTS }, () => ({ active: false, slices: [] }));
-  let vol = 0.85, syncActive = false;
+  let vol = 0.85, syncActive = false, glitchAmt = 0;
 
   let fxOn = false;
   let fxState = { drive: 0.25, filter: 0.5, room: 0.2, crush: 0, spread: 0.45 };
@@ -403,7 +403,12 @@
       const prob = idx % 4 === 0 ? 0.85 : (idx % 2 === 0 ? 0.55 : 0.35);
       if (Math.random() > prob) return null;
       const slot = idx === 0 ? 0 : activeSlots[Math.floor(Math.random() * activeSlots.length)];
-      return { slot, vel: 0.6 + Math.random() * 0.4, panJitter: (Math.random() * 2 - 1) * 0.45 };
+      return {
+        slot,
+        vel: 0.6 + Math.random() * 0.4,
+        panJitter: (Math.random() * 2 - 1) * 0.45,
+        gSeed: Math.random()
+      };
     });
   }
 
@@ -433,13 +438,71 @@
     return Math.max(-0.95, Math.min(0.95, raw));
   }
 
-  function triggerSlot(slotIdx, vel = 1.0, panJitter = 0) {
+  // Воспроизведение сэмпла с поддержкой Glitch-скретчей и рэтчетов
+  function triggerSlot(slotIdx, vel = 1.0, panJitter = 0, glitchMode = 'NONE', stepSec = 0.125) {
     if (!ctx || !buf[slotIdx]) return;
     const now = ctx.currentTime;
     const sample = buf[slotIdx];
     const rule = grainRules[slotIdx];
     const basePan = calcSlotPan(slotIdx, panJitter);
 
+    // 1. СКРЕТЧ (Виниловый разгон / торможение / реверс-рывок)
+    if (glitchMode === 'SCRATCH') {
+      const sr = ctx.sampleRate;
+      const len = Math.min(sample.length, Math.floor(sr * Math.min(0.32, stepSec * 1.6)));
+      if (len < 64) return;
+      const revBuf = ctx.createBuffer(1, len, sr);
+      const dst = revBuf.getChannelData(0);
+      const src = sample.getChannelData(0);
+      const isRev = Math.random() > 0.35;
+      for (let i = 0; i < len; i++) {
+        dst[i] = isRev ? src[len - 1 - i] : src[i];
+      }
+      const sSrc = ctx.createBufferSource();
+      const sGain = ctx.createGain();
+      const sPan = ctx.createStereoPanner();
+      sSrc.buffer = revBuf;
+      sPan.pan.value = basePan;
+
+      const startRate = isRev ? 1.85 : 0.45;
+      const endRate = isRev ? 0.32 : 2.1;
+      sSrc.playbackRate.setValueAtTime(startRate, now);
+      sSrc.playbackRate.exponentialRampToValueAtTime(endRate, now + (len / sr));
+
+      sGain.gain.setValueAtTime(vel, now);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + (len / sr) * 1.15);
+
+      sSrc.connect(sGain);
+      sGain.connect(sPan);
+      sPan.connect(fxIn);
+      sSrc.start(now);
+      return;
+    }
+
+    // 2. РЭТЧЕТ / СТАТТЕР (Пулеметная дробь внутри одного шага)
+    if (glitchMode === 'STUTTER') {
+      const repeats = Math.random() > 0.45 ? 3 : 4;
+      const subStep = stepSec / repeats;
+      for (let r = 0; r < repeats; r++) {
+        const t0 = now + r * subStep;
+        const sSrc = ctx.createBufferSource();
+        const sGain = ctx.createGain();
+        const sPan = ctx.createStereoPanner();
+        sSrc.buffer = sample;
+        sSrc.playbackRate.value = 1 + (r * 0.12);
+        sPan.pan.value = Math.max(-0.95, Math.min(0.95, basePan + (r % 2 === 0 ? -0.35 : 0.35)));
+        const rVel = vel * (1 - r * 0.16);
+        sGain.gain.setValueAtTime(rVel, t0);
+        sGain.gain.exponentialRampToValueAtTime(0.001, t0 + subStep * 0.92);
+        sSrc.connect(sGain);
+        sGain.connect(sPan);
+        sPan.connect(fxIn);
+        sSrc.start(t0, 0, subStep);
+      }
+      return;
+    }
+
+    // 3. Обычное или гранулированное воспроизведение
     if (!rule || !rule.active) {
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
@@ -493,16 +556,39 @@
       step = 0;
       const tick = () => {
         if (!isPlaying) return;
-        const ev = pattern[step];
-        if (ev) triggerSlot(ev.slot, ev.vel, ev.panJitter || 0);
 
         const baseStepMs = (60 / bpm / 4) * 1000;
         const swingOffset = baseStepMs * 0.62 * (swing / 100);
         const stepMs = (step % 2 === 0) ? (baseStepMs + swingOffset) : (baseStepMs - swingOffset);
+        const stepSec = stepMs / 1000;
 
-        // Жесткая фазовая синхронизация триггеров синтезатора с шагом драм-машины
+        const ev = pattern[step];
+        const gProb = glitchAmt / 100;
+        let hitSlot = -1;
+
+        if (ev) {
+          // Пропуск удара (Drop) при высоком FX-GLITCH (кроме самой первой доли такта)
+          const isDrop = step !== 0 && gProb > 0.05 && Math.random() < gProb * 0.36;
+          if (!isDrop) {
+            let gMode = 'NONE';
+            if (gProb > 0.02 && Math.random() < gProb * 0.68) {
+              gMode = Math.random() > 0.48 ? 'SCRATCH' : 'STUTTER';
+            }
+            triggerSlot(ev.slot, ev.vel, ev.panJitter || 0, gMode, stepSec);
+            hitSlot = ev.slot;
+          }
+        } else if (gProb > 0.25 && Math.random() < (gProb - 0.25) * 0.32) {
+          // Фантомный глитч-скретч в пустом шаге
+          const activeSlots = buf.map((b, i) => b ? i : -1).filter(i => i >= 0);
+          if (activeSlots.length) {
+            const rndSlot = activeSlots[Math.floor(Math.random() * activeSlots.length)];
+            triggerSlot(rndSlot, 0.55, (Math.random() * 2 - 1) * 0.6, 'SCRATCH', stepSec);
+            hitSlot = rndSlot;
+          }
+        }
+
         if (syncActive && window.onDrumsClockStep) {
-          window.onDrumsClockStep(step, stepMs / 1000, ev ? ev.slot : -1);
+          window.onDrumsClockStep(step, stepSec, hitSlot);
         }
 
         const led = document.getElementById('dStep');
@@ -527,25 +613,45 @@
           <div><h1>DRUMS</h1><div class="st" id="dSt">8 слотов • 2.0с • Trim ON</div></div>
         </div>
         <div class="tc">
-          <div class="vbox" id="dVolB"><div class="vknob" id="dVolK"></div><div class="vval" id="dVolV">85%</div></div>
           <button class="pb" id="dPlay">▶</button>
         </div>
       </div>
 
-      <div style="border:1px solid var(--line);background:var(--panel);padding:9px;display:flex;flex-direction:column;align-items:center;gap:7px">
-        <div style="display:flex;align-items:center;gap:14px">
-          <button class="pb" id="dPrev" title="Прослушать сэмпл">▶</button>
-          <div style="border:1px solid var(--fg);padding:4px 14px;text-align:center;min-width:96px">
-            <div style="font-size:15px;letter-spacing:2px" id="dSlotDisp">01</div>
-            <div style="font-size:8px;color:var(--dim)" id="dSlotName">KICK (0.45с)</div>
+      <div style="border:1px solid var(--line);background:var(--panel);padding:10px 8px;display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:6px">
+        <!-- Левый угол: Энкодер FX-GLITCH (52x52) -->
+        <div class="kcol" style="gap:4px">
+          <div style="font-size:9px;color:var(--fg);letter-spacing:.5px" id="dGlDisp">0%</div>
+          <div class="enc" id="dGlEnc" style="width:52px;height:52px" title="FX-GLITCH (двойной клик = 0%)">
+            <div class="dial" id="dGlDial" style="width:38px;height:38px"><div class="mark"></div></div>
           </div>
-          <button class="pb" id="dRec" title="Запись с микрофона 2с">●</button>
+          <div class="hint" style="font-size:7px;line-height:1.1">FX-GLITCH</div>
         </div>
-        <div class="enc" id="dEnc1" style="width:84px;height:84px"><div class="dial" id="dDial1" style="width:64px;height:64px"><div class="mark"></div></div></div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <label class="wb" style="height:22px;font-size:9px;padding:0 10px" for="dFin">[FILE]</label>
-          <input type="file" id="dFin" accept="audio/*" style="display:none">
-          <button class="wb" id="dSyncBtn" style="height:22px;font-size:9px;padding:0 10px" title="Привязать гранулы SYNTH к ритму DRUMS">[SYNC]</button>
+
+        <!-- Центр: Банк сэмплов и Энкодер 1 -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:7px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <button class="pb" id="dPrev" style="width:34px;height:34px" title="Прослушать сэмпл">▶</button>
+            <div style="border:1px solid var(--fg);padding:3px 10px;text-align:center;min-width:86px">
+              <div style="font-size:14px;letter-spacing:2px" id="dSlotDisp">01</div>
+              <div style="font-size:7.5px;color:var(--dim)" id="dSlotName">KICK (0.45с)</div>
+            </div>
+            <button class="pb" id="dRec" style="width:34px;height:34px" title="Запись с микрофона 2с">●</button>
+          </div>
+          <div class="enc" id="dEnc1" style="width:82px;height:82px"><div class="dial" id="dDial1" style="width:62px;height:62px"><div class="mark"></div></div></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label class="wb" style="height:22px;font-size:9px;padding:0 10px" for="dFin">[FILE]</label>
+            <input type="file" id="dFin" accept="audio/*" style="display:none">
+            <button class="wb" id="dSyncBtn" style="height:22px;font-size:9px;padding:0 10px" title="Привязать гранулы SYNTH к ритму DRUMS">[SYNC]</button>
+          </div>
+        </div>
+
+        <!-- Правый угол: Большой энкодер VOL (52x52, как у FX-GLITCH) -->
+        <div class="kcol" style="gap:4px">
+          <div style="font-size:9px;color:var(--fg);letter-spacing:.5px" id="dVolV">85%</div>
+          <div class="enc" id="dVolB" style="width:52px;height:52px" title="Громкость DRUMS (двойной клик = 85%)">
+            <div class="dial" id="dVolK" style="width:38px;height:38px"><div class="mark"></div></div>
+          </div>
+          <div class="hint" style="font-size:7px;line-height:1.1">VOL</div>
         </div>
       </div>
 
@@ -793,6 +899,34 @@
       document.getElementById('dDial5').style.transform = 'rotate(0deg)';
     };
 
+    // Левый угловой энкодер: FX-GLITCH (0% - 100%, пошаговый поворот + двойной клик для сброса)
+    const glDial = document.getElementById('dGlDial');
+    const glDisp = document.getElementById('dGlDisp');
+    const setGlitchUI = v => {
+      glitchAmt = Math.max(0, Math.min(100, v));
+      glDisp.textContent = glitchAmt + '%';
+      glDial.style.transform = `rotate(${(glitchAmt / 100) * 270 - 135}deg)`;
+    };
+    setGlitchUI(0);
+    bindWheel('dGlEnc', 'dGlDial', dir => {
+      setGlitchUI(glitchAmt + dir * 8);
+    });
+    document.getElementById('dGlEnc').ondblclick = () => setGlitchUI(0);
+
+    // Правый угловой энкодер: VOL (52x52, как у FX-GLITCH — удобно крутить на телефоне)
+    const vBox = document.getElementById('dVolB'), vKnob = document.getElementById('dVolK'), vVal = document.getElementById('dVolV');
+    const setVolUI = v => {
+      vol = Math.max(0, Math.min(1, v));
+      vVal.textContent = Math.round(vol * 100) + '%';
+      vKnob.style.transform = `rotate(${vol * 270 - 135}deg)`;
+      if (dGain && ctx) dGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.015);
+    };
+    setVolUI(vol);
+    bindWheel('dVolB', 'dVolK', dir => {
+      setVolUI(vol + dir * 0.06);
+    });
+    vBox.ondblclick = () => setVolUI(0.85);
+
     document.getElementById('dPlay').onclick = toggleDrumsPlay;
     document.getElementById('dPrev').onclick = () => {
       if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
@@ -841,20 +975,5 @@
       updSlotUI();
       document.getElementById('dSt').textContent = `Загружен в слот 0${curSlot + 1}`;
     };
-
-    const vBox = document.getElementById('dVolB'), vKnob = document.getElementById('dVolK'), vVal = document.getElementById('dVolV');
-    let vDrag = false, vY = 0, vStart = vol;
-    vKnob.style.transform = `rotate(${vol * 270 - 135}deg)`;
-    vBox.onmousedown = e => { vDrag = true; vY = e.clientY; vStart = vol; };
-    vBox.ontouchstart = e => { e.preventDefault(); vDrag = true; vY = e.touches[0].clientY; vStart = vol; };
-    vBox.ondblclick = () => { vol = 0.85; vVal.textContent = '85%'; vKnob.style.transform = `rotate(${vol * 270 - 135}deg)`; if (dGain) dGain.gain.value = vol; };
-    window.addEventListener('mousemove', e => {
-      if (!vDrag) return;
-      vol = Math.max(0, Math.min(1, vStart + (vY - e.clientY) * 0.008));
-      vVal.textContent = Math.round(vol * 100) + '%';
-      vKnob.style.transform = `rotate(${vol * 270 - 135}deg)`;
-      if (dGain && ctx) dGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.015);
-    });
-    window.addEventListener('mouseup', () => vDrag = false);
   };
 })();
