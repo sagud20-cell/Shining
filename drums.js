@@ -32,7 +32,9 @@
   window.setDrumsBpm = (val, silent = false) => {
     bpm = Math.max(40, Math.min(240, Math.round(val)));
     const disp = document.getElementById('dBpmDisp');
+    const dial = document.getElementById('dDial4');
     if (disp) disp.textContent = bpm;
+    if (dial) dial.style.transform = `rotate(${((bpm - 40) / 200) * 270 - 135}deg)`;
     if (!silent && window.onDrumsBpmChange) window.onDrumsBpmChange(bpm);
   };
 
@@ -438,7 +440,6 @@
     return Math.max(-0.95, Math.min(0.95, raw));
   }
 
-  // Воспроизведение сэмпла с поддержкой Glitch-скретчей и рэтчетов
   function triggerSlot(slotIdx, vel = 1.0, panJitter = 0, glitchMode = 'NONE', stepSec = 0.125) {
     if (!ctx || !buf[slotIdx]) return;
     const now = ctx.currentTime;
@@ -446,7 +447,6 @@
     const rule = grainRules[slotIdx];
     const basePan = calcSlotPan(slotIdx, panJitter);
 
-    // 1. СКРЕТЧ (Виниловый разгон / торможение / реверс-рывок)
     if (glitchMode === 'SCRATCH') {
       const sr = ctx.sampleRate;
       const len = Math.min(sample.length, Math.floor(sr * Math.min(0.32, stepSec * 1.6)));
@@ -479,7 +479,6 @@
       return;
     }
 
-    // 2. РЭТЧЕТ / СТАТТЕР (Пулеметная дробь внутри одного шага)
     if (glitchMode === 'STUTTER') {
       const repeats = Math.random() > 0.45 ? 3 : 4;
       const subStep = stepSec / repeats;
@@ -502,7 +501,6 @@
       return;
     }
 
-    // 3. Обычное или гранулированное воспроизведение
     if (!rule || !rule.active) {
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
@@ -567,7 +565,6 @@
         let hitSlot = -1;
 
         if (ev) {
-          // Пропуск удара (Drop) при высоком FX-GLITCH (кроме самой первой доли такта)
           const isDrop = step !== 0 && gProb > 0.05 && Math.random() < gProb * 0.36;
           if (!isDrop) {
             let gMode = 'NONE';
@@ -578,7 +575,6 @@
             hitSlot = ev.slot;
           }
         } else if (gProb > 0.25 && Math.random() < (gProb - 0.25) * 0.32) {
-          // Фантомный глитч-скретч в пустом шаге
           const activeSlots = buf.map((b, i) => b ? i : -1).filter(i => i >= 0);
           if (activeSlots.length) {
             const rndSlot = activeSlots[Math.floor(Math.random() * activeSlots.length)];
@@ -618,16 +614,16 @@
       </div>
 
       <div style="border:1px solid var(--line);background:var(--panel);padding:10px 8px;display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:6px">
-        <!-- Левый угол: Энкодер FX-GLITCH (52x52) -->
+        <!-- Левый угол: Конечный энкодер FX-GLITCH (52x52, ход 270° от -135° до +135°) -->
         <div class="kcol" style="gap:4px">
           <div style="font-size:9px;color:var(--fg);letter-spacing:.5px" id="dGlDisp">0%</div>
-          <div class="enc" id="dGlEnc" style="width:52px;height:52px" title="FX-GLITCH (двойной клик = 0%)">
+          <div class="enc" id="dGlEnc" style="width:52px;height:52px;cursor:ns-resize" title="FX-GLITCH (потяните вверх/вниз, двойной клик = 0%)">
             <div class="dial" id="dGlDial" style="width:38px;height:38px"><div class="mark"></div></div>
           </div>
           <div class="hint" style="font-size:7px;line-height:1.1">FX-GLITCH</div>
         </div>
 
-        <!-- Центр: Банк сэмплов и Энкодер 1 -->
+        <!-- Центр: Банк сэмплов и Бесконечный Энкодер 1 -->
         <div style="display:flex;flex-direction:column;align-items:center;gap:7px">
           <div style="display:flex;align-items:center;gap:10px">
             <button class="pb" id="dPrev" style="width:34px;height:34px" title="Прослушать сэмпл">▶</button>
@@ -645,10 +641,10 @@
           </div>
         </div>
 
-        <!-- Правый угол: Большой энкодер VOL (52x52, как у FX-GLITCH) -->
+        <!-- Правый угол: Конечный энкодер VOL (52x52, ход 270° от -135° до +135°) -->
         <div class="kcol" style="gap:4px">
           <div style="font-size:9px;color:var(--fg);letter-spacing:.5px" id="dVolV">85%</div>
-          <div class="enc" id="dVolB" style="width:52px;height:52px" title="Громкость DRUMS (двойной клик = 85%)">
+          <div class="enc" id="dVolB" style="width:52px;height:52px;cursor:ns-resize" title="Громкость DRUMS (потяните вверх/вниз, двойной клик = 85%)">
             <div class="dial" id="dVolK" style="width:38px;height:38px"><div class="mark"></div></div>
           </div>
           <div class="hint" style="font-size:7px;line-height:1.1">VOL</div>
@@ -656,24 +652,31 @@
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:center">
+        <!-- Бесконечный энкодер Ритм-паттерн -->
         <div class="kcol" style="border:1px solid var(--line);padding:6px">
           <div class="enc" id="dEnc2" style="width:66px;height:66px"><div class="dial" id="dDial2" style="width:48px;height:48px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Ритм-паттерн</div>
         </div>
 
+        <!-- Центральный блок: Конечные энкодеры BPM (40-240) и SWING (0%-100%) -->
         <div style="border:1px solid var(--line);padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px">
           <div class="kcol">
             <div style="border:1px solid var(--hi);padding:1px 5px;font-size:10px;margin-bottom:3px" id="dBpmDisp">${bpm}</div>
-            <div class="enc" id="dEnc4" style="width:46px;height:46px"><div class="dial" id="dDial4" style="width:32px;height:32px"><div class="mark"></div></div></div>
+            <div class="enc" id="dEnc4" style="width:46px;height:46px;cursor:ns-resize" title="BPM 40-240 (потяните вверх/вниз, двойной клик = 120)">
+              <div class="dial" id="dDial4" style="width:32px;height:32px"><div class="mark"></div></div>
+            </div>
             <div class="hint" style="margin-top:3px">BPM</div>
           </div>
           <div class="kcol">
             <div style="border:1px solid var(--hi);padding:1px 5px;font-size:10px;margin-bottom:3px" id="dSwgDisp">0%</div>
-            <div class="enc" id="dEnc5" style="width:46px;height:46px"><div class="dial" id="dDial5" style="width:32px;height:32px"><div class="mark"></div></div></div>
+            <div class="enc" id="dEnc5" style="width:46px;height:46px;cursor:ns-resize" title="SWING 0-100% (потяните вверх/вниз, двойной клик = 0%)">
+              <div class="dial" id="dDial5" style="width:32px;height:32px"><div class="mark"></div></div>
+            </div>
             <div class="hint" style="margin-top:3px">SWING</div>
           </div>
         </div>
 
+        <!-- Бесконечный энкодер Грануляция -->
         <div class="kcol" style="border:1px solid var(--line);padding:6px">
           <div class="enc" id="dEnc3" style="width:66px;height:66px"><div class="dial" id="dDial3" style="width:48px;height:48px"><div class="mark"></div></div></div>
           <div class="hint" style="margin-top:4px">Грануляция</div>
@@ -841,7 +844,8 @@
       document.getElementById('dSlotName').textContent = `${NAMES[curSlot]} (${dur})`;
     };
 
-    const bindWheel = (elId, dialId, onStep) => {
+    // Бесконечный энкодер (круговое вращение для перебора слотов и мутаций)
+    const bindInfiniteWheel = (elId, dialId, onStep) => {
       const el = document.getElementById(elId), dial = document.getElementById(dialId);
       let drag = false, lastA = 0, rot = 0, acc = 0;
       const getA = (x, y) => {
@@ -870,51 +874,59 @@
       window.addEventListener('touchend', () => drag = false);
     };
 
-    bindWheel('dEnc1', 'dDial1', dir => {
+    // Конечный потенциометр (ход 270° от -135° до +135° с жесткими упорами, вертикальный драг как на SYNTH)
+    const bindFinitePot = (elId, getVal, setVal, defVal, sens) => {
+      const el = document.getElementById(elId);
+      let drag = false, startY = 0, startVal = defVal;
+      const start = (y) => {
+        if (!ctx && window.bootShiningAudio) window.bootShiningAudio();
+        drag = true;
+        startY = y;
+        startVal = getVal();
+      };
+      const move = (y) => {
+        if (!drag) return;
+        setVal(startVal + (startY - y) * sens);
+      };
+      el.addEventListener('mousedown', e => start(e.clientY));
+      el.addEventListener('touchstart', e => { e.preventDefault(); start(e.touches[0].clientY); });
+      el.addEventListener('dblclick', () => setVal(defVal));
+      window.addEventListener('mousemove', e => move(e.clientY));
+      window.addEventListener('touchmove', e => { if (e.touches[0]) move(e.touches[0].clientY); });
+      window.addEventListener('mouseup', () => drag = false);
+      window.addEventListener('touchend', () => drag = false);
+    };
+
+    // Бесконечные энкодеры (Слоты, Ритм-паттерн, Грануляция)
+    bindInfiniteWheel('dEnc1', 'dDial1', dir => {
       curSlot = (curSlot + dir + SLOTS) % SLOTS;
       updSlotUI();
     });
 
-    bindWheel('dEnc2', 'dDial2', () => {
+    bindInfiniteWheel('dEnc2', 'dDial2', () => {
       mutatePattern();
       document.getElementById('dSt').textContent = 'Паттерн обновлен';
     });
 
-    bindWheel('dEnc3', 'dDial3', () => {
+    bindInfiniteWheel('dEnc3', 'dDial3', () => {
       mutateGranular(false);
       document.getElementById('dGrSt').textContent = '2-3 ГРАНУЛЫ';
     });
 
-    bindWheel('dEnc4', 'dDial4', dir => {
-      window.setDrumsBpm(bpm + dir * 2);
-    });
-
-    bindWheel('dEnc5', 'dDial5', dir => {
-      swing = Math.max(0, Math.min(100, swing + dir * 4));
-      document.getElementById('dSwgDisp').textContent = swing + '%';
-    });
-    document.getElementById('dEnc5').ondblclick = () => {
-      swing = 0;
-      document.getElementById('dSwgDisp').textContent = '0%';
-      document.getElementById('dDial5').style.transform = 'rotate(0deg)';
-    };
-
-    // Левый угловой энкодер: FX-GLITCH (0% - 100%, пошаговый поворот + двойной клик для сброса)
+    // 1. Конечный энкодер FX-GLITCH (0% - 100%, угол -135° ... +135°)
     const glDial = document.getElementById('dGlDial');
     const glDisp = document.getElementById('dGlDisp');
     const setGlitchUI = v => {
-      glitchAmt = Math.max(0, Math.min(100, v));
+      glitchAmt = Math.max(0, Math.min(100, Math.round(v)));
       glDisp.textContent = glitchAmt + '%';
       glDial.style.transform = `rotate(${(glitchAmt / 100) * 270 - 135}deg)`;
     };
     setGlitchUI(0);
-    bindWheel('dGlEnc', 'dGlDial', dir => {
-      setGlitchUI(glitchAmt + dir * 8);
-    });
-    document.getElementById('dGlEnc').ondblclick = () => setGlitchUI(0);
+    bindFinitePot('dGlEnc', () => glitchAmt, setGlitchUI, 0, 0.65);
 
-    // Правый угловой энкодер: VOL (52x52, как у FX-GLITCH — удобно крутить на телефоне)
-    const vBox = document.getElementById('dVolB'), vKnob = document.getElementById('dVolK'), vVal = document.getElementById('dVolV');
+    // 2. Конечный энкодер VOL (0% - 100%, угол -135° ... +135°)
+    const vKnob = document.getElementById('dVolK');
+    const vVal = document.getElementById('dVolV');
     const setVolUI = v => {
       vol = Math.max(0, Math.min(1, v));
       vVal.textContent = Math.round(vol * 100) + '%';
@@ -922,10 +934,22 @@
       if (dGain && ctx) dGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.015);
     };
     setVolUI(vol);
-    bindWheel('dVolB', 'dVolK', dir => {
-      setVolUI(vol + dir * 0.06);
-    });
-    vBox.ondblclick = () => setVolUI(0.85);
+    bindFinitePot('dVolB', () => vol, setVolUI, 0.85, 0.007);
+
+    // 3. Конечный энкодер BPM (40 - 240, угол -135° ... +135°)
+    window.setDrumsBpm(bpm, true);
+    bindFinitePot('dEnc4', () => bpm, v => window.setDrumsBpm(v), 120, 0.8);
+
+    // 4. Конечный энкодер SWING (0% - 100%, угол -135° ... +135°)
+    const swgDial = document.getElementById('dDial5');
+    const swgDisp = document.getElementById('dSwgDisp');
+    const setSwingUI = v => {
+      swing = Math.max(0, Math.min(100, Math.round(v)));
+      swgDisp.textContent = swing + '%';
+      swgDial.style.transform = `rotate(${(swing / 100) * 270 - 135}deg)`;
+    };
+    setSwingUI(0);
+    bindFinitePot('dEnc5', () => swing, setSwingUI, 0, 0.65);
 
     document.getElementById('dPlay').onclick = toggleDrumsPlay;
     document.getElementById('dPrev').onclick = () => {
