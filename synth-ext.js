@@ -277,34 +277,72 @@
       oldVolB.parentNode.replaceChild(mstBox, oldVolB);
     }
 
-    // 2. Сразу после диаграммы Envelope ставим компактную ручку громкости только SYNTH без переполнения ширины
+    // 2. Выравниваем все 7 энкодеров и диаграмму Envelope в две одинаковые сетки по 4 ячейки одинакового размера
     if (envTarget && !document.getElementById('synVolB')) {
-      const envRow = envTarget.parentElement;
-      if (envRow) {
-        envRow.style.display = 'grid';
-        envRow.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr)) 36px 38px';
-        envRow.style.gap = '3px';
-        envRow.style.alignItems = 'stretch';
-      }
-
-      envTarget.style.minWidth = '0';
-      envTarget.style.overflow = 'hidden';
-      const eCv = envTarget.querySelector('canvas');
-      if (eCv) {
-        eCv.style.width = '100%';
-        eCv.style.maxWidth = '34px';
-      }
-
       const synBox = document.createElement('div');
       synBox.className = 'mbox';
       synBox.id = 'synVolB';
       synBox.title = 'Громкость SYNTH (двойной клик = 85%)';
-      synBox.style.cssText = 'min-width:0;padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);touch-action:none;cursor:ns-resize';
       synBox.innerHTML = `
-        <div class="mknob" id="synVolK" style="width:16px;height:16px"></div>
-        <div class="mmeta"><span style="font-size:6px">SYNTH</span><strong id="synVolV" style="font-size:7.5px">85%</strong></div>
+        <div class="mknob" id="synVolK"></div>
+        <div class="mmeta"><span>SYNTH</span><strong id="synVolV">85%</strong></div>
       `;
       envTarget.parentNode.insertBefore(synBox, envTarget.nextSibling);
+
+      // Левая группа (4 ячейки: Скорость, Длина, Интервал, Реверс)
+      const leftMinis = document.querySelector('.kcol .minis');
+      if (leftMinis) {
+        leftMinis.style.display = 'grid';
+        leftMinis.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
+        leftMinis.style.gap = '3px';
+      }
+
+      // Правая группа (4 ячейки: Атака, Спад, Диаграмма Envelope, Громкость SYNTH)
+      const envRow = envTarget.parentElement;
+      if (envRow) {
+        envRow.style.display = 'grid';
+        envRow.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
+        envRow.style.gap = '3px';
+        envRow.style.alignItems = 'stretch';
+      }
+
+      // Приводим размер, отступы и высоту всех 8 окошек к единому стандарту
+      const allCells = [
+        ...(leftMinis ? Array.from(leftMinis.children) : []),
+        ...(envRow ? Array.from(envRow.children) : [])
+      ];
+
+      allCells.forEach(cell => {
+        cell.style.minWidth = '0';
+        cell.style.width = '100%';
+        cell.style.height = '54px';
+        cell.style.padding = '5px 1px';
+        cell.style.boxSizing = 'border-box';
+        cell.style.display = 'flex';
+        cell.style.flexDirection = 'column';
+        cell.style.alignItems = 'center';
+        cell.style.justifyContent = 'space-between';
+        cell.style.overflow = 'hidden';
+
+        const metaSpan = cell.querySelector('.mmeta span');
+        const metaStrong = cell.querySelector('.mmeta strong');
+        if (metaSpan) metaSpan.style.fontSize = '6px';
+        if (metaStrong) metaStrong.style.fontSize = '7.5px';
+      });
+
+      // Подгоняем диаграмму Envelope внутрь ячейки того же размера
+      const eCv = envTarget.querySelector('canvas');
+      if (eCv) {
+        eCv.style.width = '86%';
+        eCv.style.maxWidth = '38px';
+        eCv.style.height = '24px';
+        eCv.style.display = 'block';
+      }
+      const envLbl = envTarget.querySelector('span, div:not(:has(canvas))');
+      if (envLbl && envLbl !== eCv) {
+        envLbl.style.fontSize = '6px';
+        envLbl.style.lineHeight = '1';
+      }
     }
 
     const applyMasterVol = (v) => {
