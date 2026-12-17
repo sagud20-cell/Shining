@@ -481,6 +481,18 @@ function trig(l){
 
 const stepDur=l=>Math.max(.05,(mode==='TEX'?l.aD*l.ov:((l.dur*siz)/Math.max(.25,spd))*l.ov)*gap);
 
+  let clockLock=0;
+window._shiningSetClockLock=v=>{clockLock=v;if(!v&&on)startLoop();else if(v)clearInterval(tid);};
+window._shiningClockTick=(step,stepSec,hitSlot,isRhy)=>{
+  if(!on||!sBuf||!clockLock)return;
+  if(isRhy){
+    if(step%2===0){const g=ls[(step/2)%N];g.dur=Math.max(.12,stepSec*1.8);trig(g);}
+    if(hitSlot===0)trig(ls[0]);
+  }else if(step%4===0){
+    trig(ls[(step/4)%N]);
+  }
+};
+
 function startLoop(){
   clearInterval(tid);
   const now=ctx.currentTime;
