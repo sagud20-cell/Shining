@@ -1,5 +1,6 @@
 (() => {
   let rawSrc = null, rawOn = false, sBpm = 120, isRhyMode = false;
+  let synthGainNode = null, synthVol = 0.85, masterVol = 0.85, wiredVolumes = false;
 
   // ZERO // ECHO state for SYNTH
   let zOn = false, zMode = 'STEP', zInited = false;
@@ -16,6 +17,31 @@
     { r: 2.0,  lbl: '+1 OCT' },
     { r: -2.0, lbl: '+1 OCT REV' }
   ];
+
+  // Перехват маршрута для разделения громкости SYNTH и общей громкости MASTER (SYNTH + DRUMS)
+  function ensureVolumeRouting() {
+    if (wiredVolumes) return true;
+    const st = window._shiningState;
+    if (!st || !st.ctx || !st.lim) return false;
+    const ctx = st.ctx;
+    const mst = st.mst;
+    if (!mst) return false;
+
+    try {
+      synthGainNode = ctx.createGain();
+      synthGainNode.gain.value = synthVol;
+
+      st.lim.disconnect(mst);
+      st.lim.connect(synthGainNode);
+      synthGainNode.connect(mst);
+
+      mst.gain.setValueAtTime(masterVol, ctx.currentTime);
+      wiredVolumes = true;
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   function makeTapeNoise(c) {
     const len = c.sampleRate * 2;
@@ -144,6 +170,7 @@
     if (zInited) return true;
     const st = window._shiningState;
     if (!st || !st.ctx || !st.lim) return false;
+    ensureVolumeRouting();
     const ctx = st.ctx;
     const tapSource = st.lpf || st.lim;
 
@@ -209,7 +236,7 @@
     zHP.connect(zLP);
     zLP.connect(zComp);
     zComp.connect(zWet);
-    zWet.connect(st.lim);
+    zWet.connect(synthGainNode || st.lim);
 
     zInited = true;
     applyZeroFx();
@@ -217,7 +244,98 @@
     return true;
   }
 
+  function setupVolumeControls() {
+    const oldVolB = document.getElementById('volB');
+    const envCanvas = document.getElementById('envCv');
+    const envBox = envCanvas ? (envCanvas.closest('.ebox') || envCanvas.parentElement) : null;
+
+    if (!oldVolB || !envBox || document.getElementById('mstVolB')) return;
+
+    // 1. В верхней панели вместо старой volB ставим крупную ручку общей громкости MASTER (SYNTH + DRUMS)
+    const mstBox = document.createElement('div');
+    mstBox.className = 'vbox';
+    mstBox.id = 'mstVolB';
+    mstBox.title = 'Общая громкость SYNTH + DRUMS (двойной клик = 85%)';
+    mstBox.style.cssText = 'height:38px;min-width:58px;padding:2px 6px;border:1px solid var(--hi);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:none;cursor:ns-resize';
+    mstBox.innerHTML = `
+      <div class="vknob" id="mstVolK" style="width:20px;height:20px"></div>
+      <div class="vval" id="mstVolV" style="font-size:7.5px;letter-spacing:.3px">MST 85%</div>
+    `;
+    oldVolB.parentNode.replaceChild(mstBox, oldVolB);
+
+    // 2. Сразу после диаграммы Envelope ставим компактную ручку громкости только SYNTH
+    const envRow = envBox.parentElement;
+    if (envRow) {
+      envRow.style.display = 'flex';
+      envRow.style.alignItems = 'stretch';
+      envRow.style.gap = '4px';
+    }
+
+    const synBox = document.createElement('div');
+    synBox.className = 'mbox';
+    synBox.id = 'synVolB';
+    synBox.title = 'Громкость SYNTH (двойной клик = 85%)';
+    synBox.style.cssText = 'min-width:42px;padding:4px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);touch-action:none;cursor:ns-resize';
+    synBox.innerHTML = `
+      <div class="mknob" id="synVolK" style="width:18px;height:18px"></div>
+      <div class="mmeta"><span>SYNTH</span><strong id="synVolV">85%</strong></div>
+    `;
+    envBox.parentNode.insertBefore(synBox, envBox.nextSibling);
+
+    const applyMasterVol = (v) => {
+      masterVol = Math.max(0, Math.min(1, v));
+      const k = document.getElementById('mstVolK');
+      const l = document.getElementById('mstVolV');
+      if (k) k.style.transform = `rotate(${masterVol * 270 - 135}deg)`;
+      if (l) l.textContent = `MST ${Math.round(masterVol * 100)}%`;
+
+      ensureVolumeRouting();
+      const st = window._shiningState;
+      if (st && st.mst && st.ctx) {
+        st.mst.gain.setTargetAtTime(masterVol, st.ctx.currentTime, 0.015);
+      }
+    };
+
+    const applySynthVol = (v) => {
+      synthVol = Math.max(0, Math.min(1, v));
+      const k = document.getElementById('synVolK');
+      const l = document.getElementById('synVolV');
+      if (k) k.style.transform = `rotate(${synthVol * 270 - 135}deg)`;
+      if (l) l.textContent = `${Math.round(synthVol * 100)}%`;
+
+      ensureVolumeRouting();
+      const st = window._shiningState;
+      if (synthGainNode && st && st.ctx) {
+        synthGainNode.gain.setTargetAtTime(synthVol, st.ctx.currentTime, 0.015);
+      }
+    };
+
+    applyMasterVol(0.85);
+    applySynthVol(0.85);
+
+    const bindDrag = (el, getV, setV, defV) => {
+      let dg = false, sy = 0, sv = defV;
+      el.onmousedown = e => { dg = true; sy = e.clientY; sv = getV(); };
+      el.ontouchstart = e => { e.preventDefault(); dg = true; sy = e.touches[0].clientY; sv = getV(); };
+      el.ondblclick = () => setV(defV);
+      window.addEventListener('mousemove', e => { if (dg) setV(sv + (sy - e.clientY) * 0.008); });
+      window.addEventListener('touchmove', e => { if (dg && e.touches[0]) setV(sv + (sy - e.touches[0].clientY) * 0.008); });
+      window.addEventListener('mouseup', () => dg = false);
+      window.addEventListener('touchend', () => dg = false);
+    };
+
+    bindDrag(mstBox, () => masterVol, applyMasterVol, 0.85);
+    bindDrag(synBox, () => synthVol, applySynthVol, 0.85);
+
+    // Периодически проверяем, не инициализировался ли AudioContext, чтобы сразу перехватить маршрут
+    const routeCheck = setInterval(() => {
+      if (ensureVolumeRouting()) clearInterval(routeCheck);
+    }, 300);
+  }
+
   function boot() {
+    setupVolumeControls();
+
     // 1. Кнопка [▶] сразу за надписью "Буфер петли"
     const shead = document.querySelector('.scope .shead');
     if (shead && !document.getElementById('rawPlayBtn')) {
@@ -237,6 +355,7 @@
           const st = window._shiningState;
           if (!st || !st.ctx || !st.sBuf) return;
           if (st.ctx.state === 'suspended') st.ctx.resume();
+          ensureVolumeRouting();
 
           if (rawOn) {
             if (rawSrc) { try { rawSrc.stop(); } catch {} rawSrc = null; }
@@ -249,7 +368,7 @@
 
           rawSrc = st.ctx.createBufferSource();
           rawSrc.buffer = st.sBuf;
-          rawSrc.connect(st.lim);
+          rawSrc.connect(synthGainNode || st.lim);
           rawSrc.onended = () => {
             rawOn = false;
             rawSrc = null;
