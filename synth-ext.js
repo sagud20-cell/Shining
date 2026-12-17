@@ -22,10 +22,9 @@
   function ensureVolumeRouting() {
     if (wiredVolumes) return true;
     const st = window._shiningState;
-    if (!st || !st.ctx || !st.lim) return false;
+    if (!st || !st.ctx || !st.lim || !st.mst) return false;
     const ctx = st.ctx;
     const mst = st.mst;
-    if (!mst) return false;
 
     try {
       synthGainNode = ctx.createGain();
@@ -244,43 +243,66 @@
     return true;
   }
 
+  function findEnvTarget() {
+    const scope = document.querySelector('.scope');
+    if (!scope) return null;
+    const canvases = scope.querySelectorAll('canvas');
+    if (canvases.length >= 2) {
+      return canvases[1].closest('.ebox') || canvases[1].parentElement;
+    }
+    const known = document.getElementById('envCv') || document.getElementById('evCv') || document.getElementById('eCv');
+    if (known) return known.closest('.ebox') || known.parentElement;
+    const pbar = scope.querySelector('.pbar');
+    if (pbar && pbar.nextElementSibling) {
+      return pbar.nextElementSibling.lastElementChild || pbar.nextElementSibling;
+    }
+    return null;
+  }
+
   function setupVolumeControls() {
     const oldVolB = document.getElementById('volB');
-    const envCanvas = document.getElementById('envCv');
-    const envBox = envCanvas ? (envCanvas.closest('.ebox') || envCanvas.parentElement) : null;
+    const envTarget = findEnvTarget();
 
-    if (!oldVolB || !envBox || document.getElementById('mstVolB')) return;
-
-    // 1. В верхней панели вместо старой volB ставим крупную ручку общей громкости MASTER (SYNTH + DRUMS)
-    const mstBox = document.createElement('div');
-    mstBox.className = 'vbox';
-    mstBox.id = 'mstVolB';
-    mstBox.title = 'Общая громкость SYNTH + DRUMS (двойной клик = 85%)';
-    mstBox.style.cssText = 'height:38px;min-width:58px;padding:2px 6px;border:1px solid var(--hi);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:none;cursor:ns-resize';
-    mstBox.innerHTML = `
-      <div class="vknob" id="mstVolK" style="width:20px;height:20px"></div>
-      <div class="vval" id="mstVolV" style="font-size:7.5px;letter-spacing:.3px">MST 85%</div>
-    `;
-    oldVolB.parentNode.replaceChild(mstBox, oldVolB);
-
-    // 2. Сразу после диаграммы Envelope ставим компактную ручку громкости только SYNTH
-    const envRow = envBox.parentElement;
-    if (envRow) {
-      envRow.style.display = 'flex';
-      envRow.style.alignItems = 'stretch';
-      envRow.style.gap = '4px';
+    // 1. В верхней панели ставим крупную ручку общей громкости MASTER (SYNTH + DRUMS)
+    if (oldVolB && !document.getElementById('mstVolB')) {
+      const mstBox = document.createElement('div');
+      mstBox.className = 'vbox';
+      mstBox.id = 'mstVolB';
+      mstBox.title = 'Общая громкость SYNTH + DRUMS (двойной клик = 85%)';
+      mstBox.style.cssText = 'height:38px;min-width:58px;padding:2px 6px;border:1px solid var(--hi);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:none;cursor:ns-resize';
+      mstBox.innerHTML = `
+        <div class="vknob" id="mstVolK" style="width:20px;height:20px"></div>
+        <div class="vval" id="mstVolV" style="font-size:7.5px;letter-spacing:.3px">MST 85%</div>
+      `;
+      oldVolB.parentNode.replaceChild(mstBox, oldVolB);
     }
 
-    const synBox = document.createElement('div');
-    synBox.className = 'mbox';
-    synBox.id = 'synVolB';
-    synBox.title = 'Громкость SYNTH (двойной клик = 85%)';
-    synBox.style.cssText = 'min-width:42px;padding:4px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);touch-action:none;cursor:ns-resize';
-    synBox.innerHTML = `
-      <div class="mknob" id="synVolK" style="width:18px;height:18px"></div>
-      <div class="mmeta"><span>SYNTH</span><strong id="synVolV">85%</strong></div>
-    `;
-    envBox.parentNode.insertBefore(synBox, envBox.nextSibling);
+    // 2. Сразу после диаграммы Envelope ставим компактную ручку громкости только SYNTH
+    if (envTarget && !document.getElementById('synVolB')) {
+      const envRow = envTarget.parentElement;
+      if (envRow) {
+        const cs = getComputedStyle(envRow);
+        if (cs.display === 'grid') {
+          envRow.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr)) 1.15fr 40px';
+          envRow.style.gap = '3px';
+        } else {
+          envRow.style.display = 'flex';
+          envRow.style.alignItems = 'stretch';
+          envRow.style.gap = '3px';
+        }
+      }
+
+      const synBox = document.createElement('div');
+      synBox.className = 'mbox';
+      synBox.id = 'synVolB';
+      synBox.title = 'Громкость SYNTH (двойной клик = 85%)';
+      synBox.style.cssText = 'min-width:38px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);touch-action:none;cursor:ns-resize';
+      synBox.innerHTML = `
+        <div class="mknob" id="synVolK" style="width:18px;height:18px"></div>
+        <div class="mmeta"><span>SYNTH</span><strong id="synVolV">85%</strong></div>
+      `;
+      envTarget.parentNode.insertBefore(synBox, envTarget.nextSibling);
+    }
 
     const applyMasterVol = (v) => {
       masterVol = Math.max(0, Math.min(1, v));
@@ -314,6 +336,8 @@
     applySynthVol(0.85);
 
     const bindDrag = (el, getV, setV, defV) => {
+      if (!el || el._boundVol) return;
+      el._boundVol = true;
       let dg = false, sy = 0, sv = defV;
       el.onmousedown = e => { dg = true; sy = e.clientY; sv = getV(); };
       el.ontouchstart = e => { e.preventDefault(); dg = true; sy = e.touches[0].clientY; sv = getV(); };
@@ -324,10 +348,9 @@
       window.addEventListener('touchend', () => dg = false);
     };
 
-    bindDrag(mstBox, () => masterVol, applyMasterVol, 0.85);
-    bindDrag(synBox, () => synthVol, applySynthVol, 0.85);
+    bindDrag(document.getElementById('mstVolB'), () => masterVol, applyMasterVol, 0.85);
+    bindDrag(document.getElementById('synVolB'), () => synthVol, applySynthVol, 0.85);
 
-    // Периодически проверяем, не инициализировался ли AudioContext, чтобы сразу перехватить маршрут
     const routeCheck = setInterval(() => {
       if (ensureVolumeRouting()) clearInterval(routeCheck);
     }, 300);
