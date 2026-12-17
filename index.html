@@ -409,7 +409,8 @@ async function loadDef(){
 function loadBuf(raw,lbl){
   const sr=ctx.sampleRate,len=sr*BUF,cc=Math.min(2,raw.numberOfChannels);
   sBuf=ctx.createBuffer(cc,len,sr);rBuf=ctx.createBuffer(cc,len,sr);
-  window._shiningState={ctx,lim,sBuf};
+  window._shiningState={ctx,lim,sBuf,mst,lpf};
+
 
   for(let c=0;c<cc;c++){
     const s=raw.getChannelData(c),d=sBuf.getChannelData(c),r=rBuf.getChannelData(c),cp=Math.min(s.length,len);
