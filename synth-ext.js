@@ -1,5 +1,5 @@
 (() => {
-  let rawSrc = null, rawOn = false, syncOn = false, sBpm = 120;
+  let rawSrc = null, rawOn = false, sBpm = 120, isRhyMode = false;
 
   function boot() {
     // 1. Кнопка [▶] сразу за надписью "Буфер петли"
@@ -83,7 +83,8 @@
           window._shiningSetGap(newGap);
         }
 
-        if (syncOn && !fromDrums && window.setDrumsBpm) {
+        const isSync = window.getDrumsSync ? window.getDrumsSync() : false;
+        if (isSync && !fromDrums && window.setDrumsBpm) {
           window.setDrumsBpm(sBpm, true);
         }
       };
@@ -100,20 +101,36 @@
 
       const syncBtn = document.getElementById('sSyncBtn');
       syncBtn.onclick = () => {
-        syncOn = !syncOn;
-        syncBtn.classList.toggle('on', syncOn);
-        if (syncOn && window.getDrumsBpm) {
+        const cur = window.getDrumsSync ? window.getDrumsSync() : false;
+        if (window.setDrumsSync) window.setDrumsSync(!cur);
+      };
+
+      window.onDrumsBpmChange = (dBpm) => {
+        const isSync = window.getDrumsSync ? window.getDrumsSync() : false;
+        if (isSync) applySynthBpm(dBpm, true);
+      };
+
+      // Управление фазовым захватом синтезатора при включении SYNC
+      window.onDrumsSyncChange = (isSync, drumsPlaying) => {
+        if (window._shiningSetClockLock) {
+          window._shiningSetClockLock(isSync && drumsPlaying);
+        }
+        if (isSync && window.getDrumsBpm) {
           applySynthBpm(window.getDrumsBpm(), true);
         }
       };
 
-      window.onDrumsBpmChange = (dBpm) => {
-        if (syncOn) applySynthBpm(dBpm, true);
+      // Прием 16-х долей от драм-машины для запуска гранул строго в ритм
+      window.onDrumsClockStep = (step, stepSec, hitSlot) => {
+        if (!window._shiningClockTick) return;
+        window._shiningClockTick(step, stepSec, hitSlot, isRhyMode);
       };
 
       const toggleBar = (show) => {
+        isRhyMode = show;
         bar.style.display = show ? 'flex' : 'none';
-        if (show) applySynthBpm(syncOn && window.getDrumsBpm ? window.getDrumsBpm() : sBpm, true);
+        const isSync = window.getDrumsSync ? window.getDrumsSync() : false;
+        if (show) applySynthBpm(isSync && window.getDrumsBpm ? window.getDrumsBpm() : sBpm, true);
       };
 
       if (mTex) mTex.addEventListener('click', () => toggleBar(false));

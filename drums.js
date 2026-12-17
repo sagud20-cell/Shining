@@ -7,7 +7,7 @@
   let buf = Array(SLOTS).fill(null);
   let curSlot = 0, bpm = 120, swing = 0, isPlaying = false, step = 0, timer = null, isRec = false;
   let pattern = [], grainRules = Array.from({ length: SLOTS }, () => ({ active: false, slices: [] }));
-  let vol = 0.85;
+  let vol = 0.85, syncActive = false;
 
   let fxOn = false;
   let fxState = { drive: 0.25, filter: 0.5, room: 0.2, crush: 0, spread: 0.45 };
@@ -34,6 +34,22 @@
     const disp = document.getElementById('dBpmDisp');
     if (disp) disp.textContent = bpm;
     if (!silent && window.onDrumsBpmChange) window.onDrumsBpmChange(bpm);
+  };
+
+  window.getDrumsSync = () => syncActive;
+  window.setDrumsSync = (val, silent = false) => {
+    syncActive = !!val;
+    const dBtn = document.getElementById('dSyncBtn');
+    if (dBtn) {
+      dBtn.classList.toggle('on', syncActive);
+      dBtn.style.background = syncActive ? 'var(--fg)' : '0';
+      dBtn.style.color = syncActive ? 'var(--bg)' : 'var(--fg)';
+      dBtn.style.fontWeight = syncActive ? '700' : '400';
+    }
+    const sBtn = document.getElementById('sSyncBtn');
+    if (sBtn) sBtn.classList.toggle('on', syncActive);
+    if (window.onDrumsSyncChange) window.onDrumsSyncChange(syncActive, isPlaying);
+    if (!silent && syncActive && window.onDrumsBpmChange) window.onDrumsBpmChange(bpm);
   };
 
   function makeDriveCurve(amount) {
@@ -471,19 +487,26 @@
       btn.textContent = isPlaying ? '■' : '▶';
       btn.classList.toggle('on', isPlaying);
     }
+    if (window.onDrumsSyncChange) window.onDrumsSyncChange(syncActive, isPlaying);
+
     if (isPlaying) {
       step = 0;
       const tick = () => {
         if (!isPlaying) return;
         const ev = pattern[step];
         if (ev) triggerSlot(ev.slot, ev.vel, ev.panJitter || 0);
-        const led = document.getElementById('dStep');
-        if (led) led.textContent = `STEP ${String(step + 1).padStart(2, '0')}/16`;
 
-        // Расчет интервала с учетом Swing (четные шаги длиннее, нечетные — короче)
         const baseStepMs = (60 / bpm / 4) * 1000;
         const swingOffset = baseStepMs * 0.62 * (swing / 100);
         const stepMs = (step % 2 === 0) ? (baseStepMs + swingOffset) : (baseStepMs - swingOffset);
+
+        // Жесткая фазовая синхронизация триггеров синтезатора с шагом драм-машины
+        if (syncActive && window.onDrumsClockStep) {
+          window.onDrumsClockStep(step, stepMs / 1000, ev ? ev.slot : -1);
+        }
+
+        const led = document.getElementById('dStep');
+        if (led) led.textContent = `STEP ${String(step + 1).padStart(2, '0')}/16`;
 
         step = (step + 1) % 16;
         timer = setTimeout(tick, Math.max(20, stepMs));
@@ -520,9 +543,9 @@
         </div>
         <div class="enc" id="dEnc1" style="width:84px;height:84px"><div class="dial" id="dDial1" style="width:64px;height:64px"><div class="mark"></div></div></div>
         <div style="display:flex;gap:8px;align-items:center">
-          <span class="hint">Энкодер 1: Выбор слота</span>
-          <label class="wb" style="height:20px;font-size:9px" for="dFin">[FILE]</label>
+          <label class="wb" style="height:22px;font-size:9px;padding:0 10px" for="dFin">[FILE]</label>
           <input type="file" id="dFin" accept="audio/*" style="display:none">
+          <button class="wb" id="dSyncBtn" style="height:22px;font-size:9px;padding:0 10px" title="Привязать гранулы SYNTH к ритму DRUMS">[SYNC]</button>
         </div>
       </div>
 
@@ -701,6 +724,11 @@
       zeroState.drop = e.target.value * 0.01;
     };
 
+    document.getElementById('dSyncBtn').onclick = () => {
+      window.setDrumsSync(!syncActive);
+      document.getElementById('dSt').textContent = syncActive ? 'SYNC: SYNTH привязан к ритму' : '8 слотов • 2.0с • Trim ON';
+    };
+
     const updSlotUI = () => {
       document.getElementById('dSlotDisp').textContent = String(curSlot + 1).padStart(2, '0');
       const dur = buf[curSlot] ? buf[curSlot].duration.toFixed(2) + 'с' : 'ПУСТО';
@@ -755,7 +783,6 @@
       window.setDrumsBpm(bpm + dir * 2);
     });
 
-    // Энкодер 5: Swing (0% - 100%, двойной клик сбрасывает в 0%)
     bindWheel('dEnc5', 'dDial5', dir => {
       swing = Math.max(0, Math.min(100, swing + dir * 4));
       document.getElementById('dSwgDisp').textContent = swing + '%';
