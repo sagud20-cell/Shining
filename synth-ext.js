@@ -267,8 +267,9 @@
       }
     }
 
-    // 2. Сворачиваемая панель ZERO // ECHO для SYNTH (сразу после MEMENTO // TAPE)
-    const memPanels = document.querySelectorAll('#synthView .mem, .app .mem');
+    // 2. Сворачиваемая панель ZERO // ECHO строго внутри контейнера SYNTH (после MEMENTO // TAPE)
+    const synthContainer = document.getElementById('synthView') || document.querySelector('.app');
+    const memPanels = synthContainer ? synthContainer.querySelectorAll('.mem') : [];
     const anchorPanel = memPanels.length ? memPanels[memPanels.length - 1] : null;
     if (anchorPanel && !document.getElementById('sZeroBox')) {
       const zBox = document.createElement('div');
