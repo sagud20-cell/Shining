@@ -277,7 +277,7 @@
       oldVolB.parentNode.replaceChild(mstBox, oldVolB);
     }
 
-    // 2. Выравниваем все 7 энкодеров и диаграмму Envelope в две одинаковые сетки по 4 ячейки одинакового размера
+    // 2. Выравниваем 7 энкодеров + диаграмму Envelope строго по 3 слева и 5 справа (настоящие колонки!)
     if (envTarget && !document.getElementById('synVolB')) {
       const synBox = document.createElement('div');
       synBox.className = 'mbox';
@@ -289,60 +289,68 @@
       `;
       envTarget.parentNode.insertBefore(synBox, envTarget.nextSibling);
 
-      // Левая группа (4 ячейки: Скорость, Длина, Интервал, Реверс)
       const leftMinis = document.querySelector('.kcol .minis');
+      const rightRow = envTarget.parentElement;
+
+      // Слева в .minis находятся 3 ручки (Скорость, Длина, Интервал) -> 3 равные колонки
       if (leftMinis) {
-        leftMinis.style.display = 'grid';
-        leftMinis.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
-        leftMinis.style.gap = '3px';
+        const lCount = leftMinis.children.length;
+        leftMinis.style.setProperty('display', 'grid', 'important');
+        leftMinis.style.setProperty('grid-template-columns', `repeat(${lCount}, minmax(0, 1fr))`, 'important');
+        leftMinis.style.setProperty('gap', '4px', 'important');
       }
 
-      // Правая группа (4 ячейки: Атака, Спад, Диаграмма Envelope, Громкость SYNTH)
-      const envRow = envTarget.parentElement;
-      if (envRow) {
-        envRow.style.display = 'grid';
-        envRow.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
-        envRow.style.gap = '3px';
-        envRow.style.alignItems = 'stretch';
+      // Справа в .scope находятся 5 элементов (Реверс, Атака, Спад, Диаграмма, SYNTH) -> 5 равных колонок!
+      if (rightRow) {
+        const rCount = rightRow.children.length;
+        rightRow.style.setProperty('display', 'grid', 'important');
+        rightRow.style.setProperty('grid-template-columns', `repeat(${rCount}, minmax(0, 1fr))`, 'important');
+        rightRow.style.setProperty('gap', '3px', 'important');
+        rightRow.style.setProperty('align-items', 'stretch', 'important');
       }
 
-      // Приводим размер, отступы и высоту всех 8 окошек к единому стандарту
+      // Приводим размер, высоту и отступы всех 8 ячеек к единому стандарту
       const allCells = [
         ...(leftMinis ? Array.from(leftMinis.children) : []),
-        ...(envRow ? Array.from(envRow.children) : [])
+        ...(rightRow ? Array.from(rightRow.children) : [])
       ];
 
       allCells.forEach(cell => {
-        cell.style.minWidth = '0';
-        cell.style.width = '100%';
-        cell.style.height = '54px';
-        cell.style.padding = '5px 1px';
-        cell.style.boxSizing = 'border-box';
-        cell.style.display = 'flex';
-        cell.style.flexDirection = 'column';
-        cell.style.alignItems = 'center';
-        cell.style.justifyContent = 'space-between';
-        cell.style.overflow = 'hidden';
+        cell.style.setProperty('min-width', '0', 'important');
+        cell.style.setProperty('width', '100%', 'important');
+        cell.style.setProperty('height', '52px', 'important');
+        cell.style.setProperty('padding', '5px 1px', 'important');
+        cell.style.setProperty('box-sizing', 'border-box', 'important');
+        cell.style.setProperty('display', 'flex', 'important');
+        cell.style.setProperty('flex-direction', 'column', 'important');
+        cell.style.setProperty('align-items', 'center', 'important');
+        cell.style.setProperty('justify-content', 'space-between', 'important');
+        cell.style.setProperty('overflow', 'hidden', 'important');
+        cell.style.setProperty('border', '1px solid var(--line)', 'important');
 
         const metaSpan = cell.querySelector('.mmeta span');
         const metaStrong = cell.querySelector('.mmeta strong');
-        if (metaSpan) metaSpan.style.fontSize = '6px';
-        if (metaStrong) metaStrong.style.fontSize = '7.5px';
+        if (metaSpan) metaSpan.style.setProperty('font-size', '6px', 'important');
+        if (metaStrong) metaStrong.style.setProperty('font-size', '7.5px', 'important');
       });
 
-      // Подгоняем диаграмму Envelope внутрь ячейки того же размера
+      // Подгоняем диаграмму Envelope внутри её ячейки того же размера
       const eCv = envTarget.querySelector('canvas');
       if (eCv) {
-        eCv.style.width = '86%';
-        eCv.style.maxWidth = '38px';
-        eCv.style.height = '24px';
-        eCv.style.display = 'block';
+        eCv.style.setProperty('width', '84%', 'important');
+        eCv.style.setProperty('max-width', '34px', 'important');
+        eCv.style.setProperty('height', '22px', 'important');
+        eCv.style.setProperty('display', 'block', 'important');
+        eCv.style.setProperty('margin', '0 auto', 'important');
       }
-      const envLbl = envTarget.querySelector('span, div:not(:has(canvas))');
-      if (envLbl && envLbl !== eCv) {
-        envLbl.style.fontSize = '6px';
-        envLbl.style.lineHeight = '1';
-      }
+      envTarget.querySelectorAll('span, div, strong').forEach(txt => {
+        if (!txt.querySelector('canvas')) {
+          txt.style.setProperty('font-size', '6px', 'important');
+          txt.style.setProperty('line-height', '1.1', 'important');
+          txt.style.setProperty('text-align', 'center', 'important');
+          txt.style.setProperty('white-space', 'nowrap', 'important');
+        }
+      });
     }
 
     const applyMasterVol = (v) => {
