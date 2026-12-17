@@ -277,29 +277,32 @@
       oldVolB.parentNode.replaceChild(mstBox, oldVolB);
     }
 
-    // 2. Сразу после диаграммы Envelope ставим компактную ручку громкости только SYNTH
+    // 2. Сразу после диаграммы Envelope ставим компактную ручку громкости только SYNTH без переполнения ширины
     if (envTarget && !document.getElementById('synVolB')) {
       const envRow = envTarget.parentElement;
       if (envRow) {
-        const cs = getComputedStyle(envRow);
-        if (cs.display === 'grid') {
-          envRow.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr)) 1.15fr 40px';
-          envRow.style.gap = '3px';
-        } else {
-          envRow.style.display = 'flex';
-          envRow.style.alignItems = 'stretch';
-          envRow.style.gap = '3px';
-        }
+        envRow.style.display = 'grid';
+        envRow.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr)) 36px 38px';
+        envRow.style.gap = '3px';
+        envRow.style.alignItems = 'stretch';
+      }
+
+      envTarget.style.minWidth = '0';
+      envTarget.style.overflow = 'hidden';
+      const eCv = envTarget.querySelector('canvas');
+      if (eCv) {
+        eCv.style.width = '100%';
+        eCv.style.maxWidth = '34px';
       }
 
       const synBox = document.createElement('div');
       synBox.className = 'mbox';
       synBox.id = 'synVolB';
       synBox.title = 'Громкость SYNTH (двойной клик = 85%)';
-      synBox.style.cssText = 'min-width:38px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);touch-action:none;cursor:ns-resize';
+      synBox.style.cssText = 'min-width:0;padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);touch-action:none;cursor:ns-resize';
       synBox.innerHTML = `
-        <div class="mknob" id="synVolK" style="width:18px;height:18px"></div>
-        <div class="mmeta"><span>SYNTH</span><strong id="synVolV">85%</strong></div>
+        <div class="mknob" id="synVolK" style="width:16px;height:16px"></div>
+        <div class="mmeta"><span style="font-size:6px">SYNTH</span><strong id="synVolV" style="font-size:7.5px">85%</strong></div>
       `;
       envTarget.parentNode.insertBefore(synBox, envTarget.nextSibling);
     }
